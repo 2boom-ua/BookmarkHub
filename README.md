@@ -1,7 +1,3 @@
-<div align="center">  
-    <img src="https://github.com/2boom-ua/TabDesk/blob/main/icons/icon128.png?raw=true" alt="" width="128" height="128">
-</div>
-
 # TabDeck
 
 A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of your browser bookmarks, grouped by folder.
