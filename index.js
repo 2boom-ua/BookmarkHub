@@ -102,13 +102,36 @@ function normalizeUrl(rawUrl) {
     }
 }
 
-function getGoogleS2FaviconUrl(targetUrl) {
+// [ADDED] Letter icon for sites without a favicon
+const LETTER_ICON_COLORS = ["#d93025", "#c5221f", "#b06000", "#188038", "#007b83", "#1a73e8", "#8430ce", "#c2185b"];
+
+function getLetterIconDataUrl(item) {
+    let host = "";
     try {
-        const parsed = new URL(targetUrl);
-        return "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(parsed.hostname) + "&sz=64";
+        host = new URL(item.url).hostname.replace(/^www\./, "");
     } catch (err) {
-        return "";
+        host = item.url;
     }
+    // First letter or digit of each word; dots do not split words
+    const initials = String(item.name || "")
+        .split(/[\s\-_,:;|•·–—()\[\]\/]+/)
+        .map((word) => word.match(/[\p{L}\p{N}]/u))
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((match) => match[0]);
+    const letters = (initials.join("") || Array.from(host)[0] || "?").toUpperCase();
+
+    let hash = 0;
+    for (const char of host) {
+        hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+    }
+    const color = LETTER_ICON_COLORS[hash % LETTER_ICON_COLORS.length];
+    const fontSize = initials.length > 1 ? 28 : 36;
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">' +
+        '<circle cx="32" cy="32" r="32" fill="' + color + '"/>' +
+        '<text x="32" y="32" dy="0.35em" text-anchor="middle" fill="#fff" font-family="system-ui, sans-serif" font-weight="600" font-size="' + fontSize + '">' +
+        letters + '</text></svg>';
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 }
 
 let defaultGlobeDataUrlPromise = null;
@@ -200,7 +223,8 @@ async function loadState() {
     foldersState = folders;
     shortcutsState = bookmarks;
 
-    const stored = await chrome.storage.local.get(["order"]);
+    const stored = await chrome.storage.local.get(["order", "folderOrder"]); // [CHANGED]
+    applyFolderOrder(stored.folderOrder); // [ADDED]
     orderState = Array.isArray(stored.order) ? stored.order : [];
     applyStoredOrder();
     // [CHANGED] Persist the resolved order so the next load is stable
@@ -521,6 +545,80 @@ document.addEventListener("pointercancel", () => {
     renderGrid();
 });
 
+// [ADDED] Folder reordering by dragging folder headers
+let folderDrag = null;
+let suppressFolderClick = false;
+let folderDropLineEl = null;
+
+function applyFolderOrder(folderOrder) {
+    const rank = new Map();
+    (Array.isArray(folderOrder) ? folderOrder : []).forEach((id, i) => rank.set(id, i));
+    // Unranked (new) folders go last
+    const rankOf = (folder) => (rank.has(folder.id) ? rank.get(folder.id) : rank.size);
+    foldersState.sort((a, b) => rankOf(a) - rankOf(b));
+}
+
+function endFolderDrag() {
+    if (folderDropLineEl) {
+        folderDropLineEl.remove();
+        folderDropLineEl = null;
+    }
+    if (folderDrag && folderDrag.active) {
+        document.body.classList.remove("is-dragging");
+        suppressFolderClick = true;
+        setTimeout(() => {
+            suppressFolderClick = false;
+        }, 60);
+    }
+    folderDrag = null;
+}
+
+document.addEventListener("pointermove", (event) => {
+    if (!folderDrag) {
+        return;
+    }
+    if (!folderDrag.active) {
+        if (Math.hypot(event.clientX - folderDrag.startX, event.clientY - folderDrag.startY) < 5) {
+            return;
+        }
+        folderDrag.active = true;
+        document.body.classList.add("is-dragging");
+        folderDropLineEl = document.createElement("div");
+        folderDropLineEl.className = "folder-drop-line";
+        document.body.appendChild(folderDropLineEl);
+    }
+    const dividers = Array.from(appsGridEl.querySelectorAll(".folder-divider"));
+    const before = dividers.find((el) => {
+        const rect = el.getBoundingClientRect();
+        return event.clientY < rect.top + rect.height / 2;
+    });
+    folderDrag.beforeId = before ? before.dataset.folderId : null;
+    const gridRect = appsGridEl.getBoundingClientRect();
+    folderDropLineEl.style.left = gridRect.left + "px";
+    folderDropLineEl.style.width = gridRect.width + "px";
+    folderDropLineEl.style.top = (before ? before.getBoundingClientRect().top : gridRect.bottom) + "px";
+});
+
+document.addEventListener("pointerup", async () => {
+    const drag = folderDrag;
+    endFolderDrag();
+    if (!drag || !drag.active || drag.beforeId === drag.id) {
+        return;
+    }
+    const moved = foldersState.find((folder) => folder.id === drag.id);
+    if (!moved) {
+        return;
+    }
+    const rest = foldersState.filter((folder) => folder.id !== drag.id);
+    const pos = rest.findIndex((folder) => folder.id === drag.beforeId);
+    rest.splice(pos === -1 ? rest.length : pos, 0, moved);
+    foldersState = rest;
+    renderGrid();
+    await chrome.storage.local.set({ folderOrder: foldersState.map((folder) => folder.id) });
+});
+
+document.addEventListener("pointercancel", endFolderDrag);
+
 // [ADDED] Folder divider element with title and action buttons
 function createFolderDivider(folder) {
     const isSearching = searchQuery.trim() !== ""; // [ADDED]
@@ -529,7 +627,19 @@ function createFolderDivider(folder) {
     divider.className = "folder-divider" + (isCollapsed ? " is-collapsed" : "");
     divider.dataset.folderId = folder.id;
     divider.setAttribute("aria-expanded", String(!isCollapsed));
+    // [ADDED] Start folder drag in edit mode
+    divider.addEventListener("pointerdown", (event) => {
+        if (!isEditMode || event.button !== 0 || searchQuery.trim() || event.target.closest(".folder-actions")) {
+            return;
+        }
+        event.preventDefault();
+        folderDrag = { id: folder.id, startX: event.clientX, startY: event.clientY, active: false, beforeId: null };
+    });
     divider.addEventListener("click", () => {
+        // [ADDED] Ignore the click that ends a folder drag
+        if (suppressFolderClick) {
+            return;
+        }
         // [ADDED] No collapsing while searching
         if (searchQuery.trim()) {
             return;
@@ -541,7 +651,7 @@ function createFolderDivider(folder) {
     const arrow = document.createElement("span");
     arrow.className = "folder-arrow";
     arrow.setAttribute("aria-hidden", "true");
-    arrow.textContent = isCollapsed ? "\u25B8" : "\u25BE";
+    //arrow.textContent = isCollapsed ? "\u25B8" : "\u25BE";
     divider.appendChild(arrow);
 
     // [ADDED] Root folder icons: bar=star, other=bookmark, mobile=folder; nested=folder
@@ -763,49 +873,29 @@ function createTile(item) {
     img.className = "tile-icon";
     img.alt = item.name;
     img.draggable = false;
-    let fallbackApplied = false;
+    let letterApplied = false;
     // [ADDED] True if the icon source for this url was already resolved earlier
     const cachedSource = iconSourceCache.get(item.url);
-    const applyS2Fallback = () => {
-        if (fallbackApplied) {
+    // [CHANGED] No Google request: draw a letter icon instead
+    const applyLetterIcon = () => {
+        if (letterApplied) {
             return;
         }
-        fallbackApplied = true;
-        const s2Url = getGoogleS2FaviconUrl(item.url);
-        if (s2Url) {
-            // [ADDED]
-            iconSourceCache.set(item.url, "s2");
-            img.src = s2Url;
-        }
+        letterApplied = true;
+        iconSourceCache.set(item.url, "letter");
+        img.src = getLetterIconDataUrl(item);
     };
 
-    // [CHANGED] Second failure (S2 also failed): show default globe or hide the image
-    let globeApplied = false;
-    img.addEventListener("error", async () => {
-        if (!fallbackApplied) {
-            applyS2Fallback();
-            return;
-        }
-        if (globeApplied) {
-            return;
-        }
-        globeApplied = true;
-        const defaultGlobe = await getDefaultGlobeDataUrl();
-        if (defaultGlobe) {
-            img.src = defaultGlobe;
-        } else {
-            img.style.visibility = "hidden";
-        }
-    });
+    img.addEventListener("error", applyLetterIcon);
     img.addEventListener("load", async () => {
         // [CHANGED] Skip the check if the source is already known
-        if (fallbackApplied || cachedSource !== undefined) {
+        if (letterApplied || cachedSource !== undefined) {
             return;
         }
         try {
             const defaultGlobe = await getDefaultGlobeDataUrl();
             if (defaultGlobe && imageToDataUrl(img) === defaultGlobe) {
-                applyS2Fallback();
+                applyLetterIcon();
             } else {
                 // [ADDED]
                 iconSourceCache.set(item.url, "browser");
@@ -815,9 +905,8 @@ function createTile(item) {
         }
     });
     // [CHANGED] Use the known working source right away
-    if (cachedSource === "s2") {
-        fallbackApplied = true;
-        img.src = getGoogleS2FaviconUrl(item.url);
+    if (cachedSource === "letter") {
+        applyLetterIcon();
     } else {
         img.src = resolveIconSrc(item);
     }

@@ -869,3 +869,33 @@ body.is-dragging [data-tooltip]::after {
     mask: url('icons/close.svg') center / contain no-repeat;
     cursor: pointer;
 }
+
+/* [ADDED] Folder reordering */
+.apps-grid.edit-mode .folder-divider {
+    cursor: grab;
+    touch-action: none;
+}
+
+.folder-drop-line {
+    position: fixed;
+    height: 2px;
+    background-color: var(--accent);
+    pointer-events: none;
+    z-index: 9000;
+}
+
+/* [ADDED] Chevron instead of a text arrow */
+.folder-divider .folder-arrow {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+    background-color: currentColor;
+    -webkit-mask: url('icons/chevron.svg') center / contain no-repeat;
+    mask: url('icons/chevron.svg') center / contain no-repeat;
+    transform: rotate(90deg);
+}
+
+.folder-divider.is-collapsed .folder-arrow {
+    transform: none;
+}
