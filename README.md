@@ -8,10 +8,10 @@ A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of y
 
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 
+<div align="center">  
+    <img src="https://github.com/2boom-ua/TabDesk/blob/main/docs/screenshot.png?raw=true" alt="TabDeck: light and dark themes"  width="413" height="477">
+</div>
 
-<a href="docs/screenshot.png">
-    <img src="docs/screenshot.png" alt="TabDeck: light and dark themes" width="480">
-</a>
 ## Features
 
 - Bookmarks shown as tiles, grouped by folders and subfolders
