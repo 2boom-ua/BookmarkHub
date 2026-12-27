@@ -2,7 +2,7 @@
 
 
 // [ADDED] Root folder ids that are system and cannot be created/removed
-const ROOT_FOLDER_IDS = ["1", "2", "3"];
+//const ROOT_FOLDER_IDS = ["1", "2", "3"];
 
 const appsGridEl = document.getElementById("appsGrid");
 const emptyStateEl = document.getElementById("emptyState");
@@ -204,7 +204,7 @@ function flattenBookmarkTree(nodes, parentPath, folders, bookmarks) {
                     parentId: node.parentId,
                     index: node.index,
                     path: folderPath,
-                    isRoot: ROOT_FOLDER_IDS.includes(node.id)
+                    isRoot: node.parentId === "0" // [CHANGED] Permanent folders are direct children of the root
                 });
             }
             if (Array.isArray(node.children)) {
@@ -378,6 +378,28 @@ async function moveBookmarkToFolder(shortcutId, targetFolderId) {
 
 // [ADDED] Move a bookmark before another bookmark (may change parent folder)
 
+// [ADDED] Folder whose section (header and tiles) is under the pointer
+function getFolderIdAtPoint(clientX, clientY) {
+    const gridRect = appsGridEl.getBoundingClientRect();
+    if (clientX < gridRect.left || clientX > gridRect.right || clientY > gridRect.bottom) {
+        return null;
+    }
+    let folderId = null;
+    for (const divider of appsGridEl.querySelectorAll(".folder-divider")) {
+        if (clientY >= divider.getBoundingClientRect().top) {
+            folderId = divider.dataset.folderId;
+        }
+    }
+    return folderId;
+}
+
+// [ADDED] Highlight the header of the target folder
+function highlightDropFolder(folderId) {
+    for (const divider of appsGridEl.querySelectorAll(".folder-divider")) {
+        divider.classList.toggle("is-drop-target", divider.dataset.folderId === folderId);
+    }
+}
+
 function endDragSession(commit) {
     if (!dragSession) {
         return;
@@ -394,6 +416,7 @@ function endDragSession(commit) {
         }, 60);
         session.tileEl.classList.remove("drag-placeholder");
         document.body.classList.remove("is-dragging");
+        highlightDropFolder(null); // [ADDED]
         if (session.ghost && session.ghost.el) {
             session.ghost.el.remove();
         }
@@ -428,6 +451,17 @@ document.addEventListener("pointermove", (event) => {
     if (dragSession.ghost) {
         dragSession.ghost.el.style.left = (event.clientX - dragSession.ghost.offsetX) + "px";
         dragSession.ghost.el.style.top = (event.clientY - dragSession.ghost.offsetY) + "px";
+    }
+
+    // [ADDED] The whole section of another folder is a drop zone
+    const sectionId = getFolderIdAtPoint(event.clientX, event.clientY);
+    const dragged = findShortcutById(dragSession.id);
+    const isOtherFolder = Boolean(sectionId && dragged && sectionId !== dragged.parentId);
+    highlightDropFolder(isOtherFolder ? sectionId : null);
+    if (isOtherFolder) {
+        dragSession.folderTargetId = sectionId;
+        dragSession.moved = true;
+        return;
     }
 
     const hit = getDropTargetAtPoint(event.clientX, event.clientY, dragSession.tileEl);
@@ -779,6 +813,32 @@ function renderGrid() {
     applySearchFilter();
 }
 
+// [ADDED] Same physical keys in different keyboard layouts
+const KEYS_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`";
+const KEYS_UK = "йцукенгшщзхїфівапролджєячсмитьбю'";
+const KEYS_RU = "йцукенгшщзхъфывапролджэячсмитьбюё";
+
+function convertLayout(text, from, to) {
+    return Array.from(text, (char) => {
+        const index = from.indexOf(char);
+        return index === -1 ? char : to[index];
+    }).join("");
+}
+
+function getQueryVariants(query) {
+    // A single character would match almost everything after conversion
+    if (query.length < 2) {
+        return [query];
+    }
+    return [
+        query,
+        convertLayout(query, KEYS_EN, KEYS_UK),
+        convertLayout(query, KEYS_EN, KEYS_RU),
+        convertLayout(query, KEYS_UK, KEYS_EN),
+        convertLayout(query, KEYS_RU, KEYS_EN)
+    ];
+}
+
 // [ADDED] Hide tiles that do not match the current search query
 function applySearchFilter() {
     const tiles = appsGridEl.querySelectorAll(".tile");
@@ -802,9 +862,10 @@ function applySearchFilter() {
             continue;
         }
         const haystack = (item.name + " " + item.url).toLowerCase();
-        tile.style.display = haystack.includes(query) ? "" : "none";
+        const isMatch = getQueryVariants(query).some((variant) => haystack.includes(variant)); // [ADDED]
+        tile.style.display = isMatch ? "" : "none"; // [CHANGED]
         // [ADDED]
-        if (haystack.includes(query)) {
+        if (isMatch) {
             matchedFolderIds.add(item.parentId);
         }
     }
@@ -1509,6 +1570,24 @@ searchSubmitBtn.addEventListener("click", () => {
         return;
     }
     chrome.search.query({ text: query, disposition: "CURRENT_TAB" });
+});
+
+// [ADDED] Start typing anywhere on the page to search
+document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+    }
+    // Printable characters only; Space keeps its default action
+    if (event.key.length !== 1 || event.key === " ") {
+        return;
+    }
+    if (event.target.closest("input, textarea, select")) {
+        return;
+    }
+    if (document.querySelector(".confirm-dialog, .folder-select-wrap")) {
+        return;
+    }
+    searchInput.focus(); // The character is then typed into the field
 });
 
 document.addEventListener("DOMContentLoaded", async () => {

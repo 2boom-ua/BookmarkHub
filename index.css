@@ -899,3 +899,10 @@ body.is-dragging [data-tooltip]::after {
 .folder-divider.is-collapsed .folder-arrow {
     transform: none;
 }
+
+/* [ADDED] Target folder while dragging a tile */
+.folder-divider.is-drop-target {
+    border-radius: 6px;
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
