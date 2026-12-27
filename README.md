@@ -49,7 +49,7 @@ Requires Chrome 104 or later.
 
 TabDeck has no analytics and no server of its own.
 
-If the browser has no icon for a site, the extension requests it from Google's favicon service (`google.com/s2/favicons`). This sends the **domain name** of that bookmark to Google.
+Site icons come from the browser's own cache. If there is no icon, TabDeck draws one with letters from the bookmark name. No icon requests are sent to third parties.
 
 ## Limitations
 
