@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="pageTitle">TabDeck</title>
+    <link rel="icon" href="/icons/brand.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+    <header class="header">
+        <div class="brand">
+            <img class="brand-logo" src="icons/brand.svg" width="18" height="18" alt="" aria-hidden="true" draggable="false">
+            <h1 class="title" data-i18n="brandTitle">Web Apps</h1>
+        </div>
+        <span class="search-wrap">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input type="search" id="searchInput" class="form-input search-input" data-i18n-placeholder="searchPlaceholder" autocomplete="off">
+            <!-- [ADDED] Web search button -->
+            <button type="button" id="searchSubmitBtn" class="icon-btn search-submit hidden" data-i18n-aria-label="searchSubmitAriaLabel" data-i18n-tooltip="searchSubmitTooltip">
+                <span class="icon-mask" style="--icon: url('icons/go.svg')" aria-hidden="true"></span>
+            </button>
+        </span>
+        <div class="header-actions">
+            <button type="button" id="addFolderBtn" class="icon-btn" data-i18n-aria-label="addFolderAriaLabel" data-i18n-tooltip="addFolderTooltip">
+                <span class="icon-mask" style="--icon: url('icons/folder-add.svg')" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="toggleEditBtn" class="icon-btn" aria-pressed="false" data-i18n-aria-label="editAriaLabel" data-i18n-tooltip="editTooltip">
+                <span class="icon-mask" style="--icon: url('icons/edit.svg')" aria-hidden="true"></span>
+            </button>
+        </div>
+    </header>
+
+    <form id="addForm" class="add-form hidden" novalidate>
+        <p id="formTitle" class="form-title" data-i18n="formAddTitle">Add shortcut</p>
+        <div class="form-row">
+            <label for="shortcutName" class="form-label" data-i18n="formNameLabel">Name</label>
+            <input type="text" id="shortcutName" class="form-input" placeholder="e.g. NotebookLM" maxlength="32" required>
+        </div>
+        <div class="form-row">
+            <label for="shortcutUrl" class="form-label" data-i18n="formUrlLabel">URL</label>
+            <input type="url" id="shortcutUrl" class="form-input" placeholder="https://notebooklm.google.com" required>
+        </div>
+        <p id="formError" class="form-error hidden" role="alert"></p>
+        <div class="form-actions">
+            <button type="button" id="cancelAddBtn" class="header-btn" data-i18n="formCancelBtn">Cancel</button>
+            <button type="submit" class="header-btn header-btn-primary" data-i18n="formSaveBtn">Save</button>
+        </div>
+    </form>
+
+    <main class="grid-container">
+        <div id="appsGrid" class="apps-grid"></div>
+        <p id="emptyState" class="empty-state hidden" data-i18n="emptyState">No shortcuts yet. Click "+" to create one.</p>
+    </main>
+
+    <script src="index.js"></script>
+</body>
+</html>

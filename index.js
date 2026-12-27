@@ -1,0 +1,1430 @@
+// Chrome Manifest V3 new tab override script
+
+
+// [ADDED] Root folder ids that are system and cannot be created/removed
+const ROOT_FOLDER_IDS = ["1", "2", "3"];
+
+const appsGridEl = document.getElementById("appsGrid");
+const emptyStateEl = document.getElementById("emptyState");
+const toggleEditBtn = document.getElementById("toggleEditBtn");
+const addFolderBtn = document.getElementById("addFolderBtn");
+// [ADDED] Search input
+const searchInput = document.getElementById("searchInput");
+const searchSubmitBtn = document.getElementById("searchSubmitBtn"); // [ADDED]
+const addFormEl = document.getElementById("addForm");
+const formTitleEl = document.getElementById("formTitle");
+const cancelAddBtn = document.getElementById("cancelAddBtn");
+const shortcutNameInput = document.getElementById("shortcutName");
+const shortcutUrlInput = document.getElementById("shortcutUrl");
+const formErrorEl = document.getElementById("formError");
+
+// [ADDED] Flat list of bookmarks with folder info, rebuilt on each load
+let shortcutsState = [];
+// [ADDED] Folder tree snapshot: [{ id, title, parentId, depth, path }]
+let foldersState = [];
+// [ADDED] Persisted visual order of bookmark and folder ids
+let orderState = [];
+// [ADDED] Collapsed folder ids, persisted in localStorage
+let collapsedFoldersState = new Set();
+try {
+    const raw = localStorage.getItem("collapsedFolders");
+    if (raw) {
+        collapsedFoldersState = new Set(JSON.parse(raw));
+    }
+} catch (err) {
+    // Ignore: cache is optional
+}
+let isEditMode = false;
+let editingShortcutId = null;
+
+let dragSession = null;
+let suppressNextClickId = null;
+// [ADDED] Suppress chrome.bookmarks events during our own operations
+let isInternalOp = false;
+// [ADDED] Current search query
+let searchQuery = "";
+
+// [ADDED] Apply last known width synchronously, before async storage is loaded
+try {
+    const cachedWidth = localStorage.getItem("popupWidth");
+    if (cachedWidth) {
+        document.documentElement.style.setProperty("--popup-width", cachedWidth + "px");
+    }
+} catch (err) {
+    // Ignore: cache is optional
+}
+
+// [ADDED]
+function i18n(key, params) {
+    const message = chrome.i18n.getMessage(key, params);
+    return message || key;
+}
+
+// [ADDED]
+function applyI18n() {
+    const elements = document.querySelectorAll("[data-i18n], [data-i18n-tooltip], [data-i18n-aria-label], [data-i18n-placeholder]");
+    for (const el of elements) {
+        const textKey = el.getAttribute("data-i18n");
+        if (textKey) {
+            el.textContent = i18n(textKey);
+        }
+        const tooltipKey = el.getAttribute("data-i18n-tooltip");
+        if (tooltipKey) {
+            el.setAttribute("data-tooltip", i18n(tooltipKey));
+        }
+        const ariaKey = el.getAttribute("data-i18n-aria-label");
+        if (ariaKey) {
+            el.setAttribute("aria-label", i18n(ariaKey));
+        }
+        // [ADDED] Placeholder localization
+        const placeholderKey = el.getAttribute("data-i18n-placeholder");
+        if (placeholderKey) {
+            el.setAttribute("placeholder", i18n(placeholderKey));
+        }
+    }
+}
+
+function normalizeUrl(rawUrl) {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) {
+        return null;
+    }
+    // [CHANGED] Prepend https:// only when there is no scheme ("host:port" is not a scheme)
+    const withScheme = /^[a-z][a-z0-9+.-]*:(?!\d+(?:[\/?#]|$))/i.test(trimmed) ? trimmed : "https://" + trimmed;
+    try {
+        const parsed = new URL(withScheme);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return null;
+        }
+        return parsed.href;
+    } catch (err) {
+        return null;
+    }
+}
+
+function getGoogleS2FaviconUrl(targetUrl) {
+    try {
+        const parsed = new URL(targetUrl);
+        return "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(parsed.hostname) + "&sz=64";
+    } catch (err) {
+        return "";
+    }
+}
+
+let defaultGlobeDataUrlPromise = null;
+// [ADDED] url -> "browser" | "s2", so re-renders skip the globe check
+const iconSourceCache = new Map();
+
+function getBrowserFaviconUrl(targetUrl) {
+    const url = new URL(chrome.runtime.getURL("/_favicon/"));
+    url.searchParams.set("pageUrl", targetUrl);
+    url.searchParams.set("size", "64");
+    return url.toString();
+}
+
+function imageToDataUrl(imgEl) {
+    const canvas = document.createElement("canvas");
+    canvas.width = imgEl.naturalWidth || 16;
+    canvas.height = imgEl.naturalHeight || 16;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+        return "";
+    }
+    ctx.drawImage(imgEl, 0, 0);
+    return canvas.toDataURL("image/png");
+}
+
+function getDefaultGlobeDataUrl() {
+    if (!defaultGlobeDataUrlPromise) {
+        defaultGlobeDataUrlPromise = new Promise((resolve) => {
+            const probe = new Image();
+            probe.onload = () => {
+                try {
+                    resolve(imageToDataUrl(probe));
+                } catch (err) {
+                    resolve("");
+                }
+            };
+            probe.onerror = () => resolve("");
+            probe.src = getBrowserFaviconUrl("https://nonexistent.invalid");
+        });
+    }
+    return defaultGlobeDataUrlPromise;
+}
+
+function resolveIconSrc(shortcut) {
+    return getBrowserFaviconUrl(shortcut.url);
+}
+
+// [ADDED] Flatten chrome.bookmarks tree into folders and bookmarks with path info
+function flattenBookmarkTree(nodes, parentPath, folders, bookmarks) {
+    for (const node of nodes) {
+        if (node.url) {
+            const validUrl = normalizeUrl(node.url);
+            if (!validUrl) {
+                continue;
+            }
+            bookmarks.push({
+                id: node.id,
+                name: node.title || node.url,
+                url: validUrl,
+                parentId: node.parentId,
+                index: node.index,
+            });
+        } else {
+            const folderPath = parentPath ? parentPath + " / " + node.title : node.title;
+            // [ADDED] Skip the invisible root node (id "0") from the folder list
+            if (node.id !== "0") {
+                folders.push({
+                    id: node.id,
+                    title: node.title,
+                    parentId: node.parentId,
+                    index: node.index,
+                    path: folderPath,
+                    isRoot: ROOT_FOLDER_IDS.includes(node.id)
+                });
+            }
+            if (Array.isArray(node.children)) {
+                flattenBookmarkTree(node.children, folderPath, folders, bookmarks);
+            }
+        }
+    }
+}
+
+// [ADDED] Load bookmark tree and stored order
+async function loadState() {
+    const tree = await chrome.bookmarks.getTree();
+    const folders = [];
+    const bookmarks = [];
+    flattenBookmarkTree(tree, "", folders, bookmarks);
+    foldersState = folders;
+    shortcutsState = bookmarks;
+
+    const stored = await chrome.storage.local.get(["order"]);
+    orderState = Array.isArray(stored.order) ? stored.order : [];
+    applyStoredOrder();
+    // [CHANGED] Persist the resolved order so the next load is stable
+    await saveOrder();
+}
+
+// [ADDED] Sort folders and bookmarks according to persisted order ids
+function applyStoredOrder() {
+    const rank = new Map();
+    orderState.forEach((id, i) => rank.set(id, i));
+    // [CHANGED] Missing ids are ordered by their Chrome index, not forced to the end
+    const byRank = (a, b) => {
+        const hasA = rank.has(a.id);
+        const hasB = rank.has(b.id);
+        if (hasA && hasB) {
+            return rank.get(a.id) - rank.get(b.id);
+        }
+        if (hasA !== hasB) {
+            return hasA ? -1 : 1; // [CHANGED] New (unranked) items go last
+        }
+        return (a.index || 0) - (b.index || 0);
+    };
+    shortcutsState.sort((a, b) => {
+        if (a.parentId !== b.parentId) {
+            // [CHANGED] Group by folder so the comparator stays consistent
+            return a.parentId.localeCompare(b.parentId);
+        }
+        return byRank(a, b);
+    });
+}
+
+// [ADDED] Persist current visual order of folders and bookmarks
+async function saveOrder() {
+    const ids = [];
+    for (const folder of foldersState) {
+        ids.push(folder.id);
+    }
+    for (const item of shortcutsState) {
+        ids.push(item.id);
+    }
+    orderState = ids;
+    await chrome.storage.local.set({ order: ids });
+}
+
+function getAdaptiveGridSpec(count) {
+    // [CHANGED] Compact mode is never used; formula replaces the if-chain
+    const cols = Math.min(18, Math.max(4, Math.ceil(count / 7)));
+    const widthPx = Math.min(1280, cols * 68 + 16);
+    return { cols: cols, widthPx: widthPx, compact: false };
+}
+
+function updateAdaptiveLayout() {
+    const spec = getAdaptiveGridSpec(shortcutsState.length);
+    document.documentElement.style.setProperty("--grid-cols", String(spec.cols));
+    document.documentElement.style.setProperty("--popup-width", spec.widthPx + "px");
+    // [ADDED] Remember width for the next popup open
+    try {
+        localStorage.setItem("popupWidth", String(spec.widthPx));
+    } catch (err) {
+        // Ignore: cache is optional
+    }
+    appsGridEl.classList.toggle("compact", spec.compact);
+}
+
+function createDragGhost(sourceBtn, rect, clientX, clientY) {
+    const ghost = sourceBtn.cloneNode(true);
+    ghost.className = "tile-drag-ghost" + (appsGridEl.classList.contains("compact") ? " compact" : "");
+    ghost.style.width = rect.width + "px";
+    ghost.style.height = rect.height + "px";
+    ghost.style.left = rect.left + "px";
+    ghost.style.top = rect.top + "px";
+    document.body.appendChild(ghost);
+    return {
+        el: ghost,
+        offsetX: clientX - rect.left,
+        offsetY: clientY - rect.top
+    };
+}
+
+// [CHANGED] Search tile and folder divider drop targets
+function getDropTargetAtPoint(clientX, clientY, excludeEl) {
+    const children = appsGridEl.children;
+    for (let i = 0; i < children.length; i++) {
+        const candidate = children[i];
+        if (candidate === excludeEl) {
+            continue;
+        }
+        const rect = candidate.getBoundingClientRect();
+        if (
+            clientX >= rect.left &&
+            clientX <= rect.right &&
+            clientY >= rect.top &&
+            clientY <= rect.bottom
+        ) {
+            if (candidate.classList.contains("tile")) {
+                // [CHANGED] index among tiles only (not among all grid children)
+                return { type: "tile", el: candidate }; // [CHANGED]
+            }
+            if (candidate.classList.contains("folder-divider")) {
+                return { type: "folder", el: candidate, folderId: candidate.dataset.folderId }; // [CHANGED]
+            }
+        }
+    }
+    return null;
+}
+
+// [ADDED] Find bookmark state item by id
+function findShortcutById(id) {
+    return shortcutsState.find((item) => item.id === id) || null;
+}
+
+// [ADDED] Find folder state item by id
+function findFolderById(id) {
+    return foldersState.find((folder) => folder.id === id) || null;
+}
+
+// [ADDED] Toggle folder collapse state and persist it
+function toggleFolderCollapsed(folderId) {
+    if (collapsedFoldersState.has(folderId)) {
+        collapsedFoldersState.delete(folderId);
+    } else {
+        collapsedFoldersState.add(folderId);
+    }
+    try {
+        localStorage.setItem("collapsedFolders", JSON.stringify(Array.from(collapsedFoldersState)));
+    } catch (err) {
+        // Ignore: cache is optional
+    }
+    renderGrid();
+}
+
+// [ADDED] Move a bookmark into a target folder via chrome.bookmarks.move
+async function moveBookmarkToFolder(shortcutId, targetFolderId) {
+    const shortcut = findShortcutById(shortcutId);
+    if (!shortcut || shortcut.parentId === targetFolderId) {
+        return;
+    }
+    isInternalOp = true;
+    try {
+        await chrome.bookmarks.move(shortcutId, { parentId: targetFolderId });
+        shortcut.parentId = targetFolderId;
+        // [CHANGED] Drop stale order for this id and persist before reload
+        orderState = orderState.filter((id) => id !== shortcutId);
+        await chrome.storage.local.set({ order: orderState });
+        await loadState();
+        renderGrid();
+    } finally {
+        isInternalOp = false;
+    }
+}
+
+// [ADDED] Move a bookmark before another bookmark (may change parent folder)
+
+function endDragSession(commit) {
+    if (!dragSession) {
+        return;
+    }
+    const session = dragSession;
+    dragSession = null;
+
+    if (session.active) {
+        suppressNextClickId = session.id;
+        setTimeout(() => {
+            if (suppressNextClickId === session.id) {
+                suppressNextClickId = null;
+            }
+        }, 60);
+        session.tileEl.classList.remove("drag-placeholder");
+        document.body.classList.remove("is-dragging");
+        if (session.ghost && session.ghost.el) {
+            session.ghost.el.remove();
+        }
+        // [CHANGED] Skip saving here: moveBookmarkToFolder/moveBookmarkBefore save after bookmark move
+        if (commit && session.moved && !session.folderTargetId) {
+            saveOrder().catch((err) => {
+                console.error("Failed to save order:", err);
+            });
+        }
+    }
+}
+
+document.addEventListener("pointermove", (event) => {
+    if (!dragSession || !isEditMode) {
+        return;
+    }
+    const dx = event.clientX - dragSession.startX;
+    const dy = event.clientY - dragSession.startY;
+
+    if (!dragSession.active) {
+        if (Math.hypot(dx, dy) < 5) {
+            return;
+        }
+        dragSession.active = true;
+        dragSession.originalOrder = shortcutsState.slice();
+        const rect = dragSession.openBtn.getBoundingClientRect();
+        dragSession.ghost = createDragGhost(dragSession.openBtn, rect, event.clientX, event.clientY);
+        dragSession.tileEl.classList.add("drag-placeholder");
+        document.body.classList.add("is-dragging");
+    }
+
+    if (dragSession.ghost) {
+        dragSession.ghost.el.style.left = (event.clientX - dragSession.ghost.offsetX) + "px";
+        dragSession.ghost.el.style.top = (event.clientY - dragSession.ghost.offsetY) + "px";
+    }
+
+    const hit = getDropTargetAtPoint(event.clientX, event.clientY, dragSession.tileEl);
+    if (!hit) {
+        // [ADDED] Pointer left the folder divider: cancel the folder drop
+        dragSession.folderTargetId = null;
+        return;
+    }
+
+    if (hit.type === "folder" && hit.folderId) {
+        // [ADDED] Drop on a folder divider moves the bookmark into that folder
+        if (dragSession.folderTargetId !== hit.folderId) {
+            dragSession.folderTargetId = hit.folderId;
+            dragSession.moved = true;
+        }
+        return;
+    }
+
+    dragSession.folderTargetId = null;
+
+    if (hit.type === "tile") {
+        const movedItem = findShortcutById(dragSession.id);
+        const hitItem = findShortcutById(hit.el.dataset.shortcutId);
+        if (!movedItem || !hitItem || movedItem.id === hitItem.id) {
+            return;
+        }
+        // [CHANGED] Reorder only within the same folder; cross-folder via folder divider
+        if (movedItem.parentId !== hitItem.parentId) {
+            return;
+        }
+        const siblings = shortcutsState.filter((s) => s.parentId === movedItem.parentId);
+        const fromIndex = siblings.findIndex((s) => s.id === movedItem.id);
+        const toIndex = siblings.findIndex((s) => s.id === hitItem.id);
+        if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) {
+            return;
+        }
+        // [REMOVED] shortcutsState splice during drag: final index is read from DOM on pointerup
+        const rect = hit.el.getBoundingClientRect();
+        const pointerAfter = event.clientX > rect.left + rect.width / 2;
+        if (pointerAfter) {
+            appsGridEl.insertBefore(dragSession.tileEl, hit.el.nextSibling);
+        } else {
+            appsGridEl.insertBefore(dragSession.tileEl, hit.el);
+        }
+        dragSession.moved = true;
+    }
+});
+
+document.addEventListener("pointerup", async () => {
+    const session = dragSession;
+    const hadFolderTarget = session && session.folderTargetId;
+    const hadMove = session && session.moved;
+    const shortcutId = session && session.id;
+    const folderTargetId = session && session.folderTargetId;
+    endDragSession(true);
+    if (hadFolderTarget) {
+        moveBookmarkToFolder(shortcutId, folderTargetId).catch((err) => {
+            console.error("Failed to move bookmark:", err);
+        });
+    } else if (hadMove) {
+        // [CHANGED] Compute target index from DOM order of tiles in the same folder
+        const movedItem = findShortcutById(shortcutId);
+        if (movedItem) {
+            const domTiles = Array.from(appsGridEl.querySelectorAll(".tile[data-shortcut-id]"));
+            const folderTiles = domTiles.filter((el) => {
+                const it = findShortcutById(el.dataset.shortcutId);
+                return it && it.parentId === movedItem.parentId;
+            });
+            const domIndex = folderTiles.findIndex((el) => el.dataset.shortcutId === shortcutId);
+            if (domIndex !== -1) {
+                const targetParentId = movedItem.parentId;
+                // [ADDED] Chrome index counts subfolders and skipped bookmarks, so take it from a neighbor
+                const nextEl = folderTiles[domIndex + 1];
+                const prevEl = folderTiles[domIndex - 1];
+                let chromeIndex = movedItem.index;
+                if (nextEl) {
+                    chromeIndex = findShortcutById(nextEl.dataset.shortcutId).index;
+                } else if (prevEl) {
+                    chromeIndex = findShortcutById(prevEl.dataset.shortcutId).index + 1;
+                }
+                // [CHANGED] Rebuild orderState from current DOM order before saving
+                const newOrder = [];
+                const domAll = Array.from(appsGridEl.children);
+                for (const el of domAll) {
+                    if (el.dataset.folderId) {
+                        newOrder.push(el.dataset.folderId);
+                    } else if (el.dataset.shortcutId) {
+                        newOrder.push(el.dataset.shortcutId);
+                    }
+                }
+                // [ADDED] Keep ids that are not in the DOM (collapsed folders)
+                for (const id of orderState) {
+                    if (!newOrder.includes(id)) {
+                        newOrder.push(id);
+                    }
+                }
+                orderState = newOrder;
+                await chrome.storage.local.set({ order: orderState });
+                isInternalOp = true;
+                chrome.bookmarks.move(shortcutId, { parentId: targetParentId, index: chromeIndex }).then(async () => { // [CHANGED]
+                    await loadState();
+                    renderGrid();
+                }).catch((err) => {
+                    console.error("Failed to reorder bookmark:", err);
+                }).finally(() => {
+                    isInternalOp = false;
+                });
+            }
+        }
+    }
+});
+
+document.addEventListener("pointercancel", () => {
+    endDragSession(false);
+    renderGrid();
+});
+
+// [ADDED] Folder divider element with title and action buttons
+function createFolderDivider(folder) {
+    const isSearching = searchQuery.trim() !== ""; // [ADDED]
+    const isCollapsed = !isSearching && collapsedFoldersState.has(folder.id); // [CHANGED]
+    const divider = document.createElement("div");
+    divider.className = "folder-divider" + (isCollapsed ? " is-collapsed" : "");
+    divider.dataset.folderId = folder.id;
+    divider.setAttribute("aria-expanded", String(!isCollapsed));
+    divider.addEventListener("click", () => {
+        // [ADDED] No collapsing while searching
+        if (searchQuery.trim()) {
+            return;
+        }
+        toggleFolderCollapsed(folder.id);
+    });
+
+    // [ADDED] Collapse arrow
+    const arrow = document.createElement("span");
+    arrow.className = "folder-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = isCollapsed ? "\u25B8" : "\u25BE";
+    divider.appendChild(arrow);
+
+    // [ADDED] Root folder icons: bar=star, other=bookmark, mobile=folder; nested=folder
+    const icon = document.createElement("span");
+    icon.className = "folder-icon";
+    icon.setAttribute("aria-hidden", "true");
+    const iconName = folder.id === "1" ? "star.svg" : (folder.id === "2" ? "bookmark.svg" : "folder.svg");
+    icon.style.setProperty("--icon", "url('icons/" + iconName + "')");
+    divider.appendChild(icon);
+
+    const title = document.createElement("span");
+    title.className = "folder-title";
+    title.textContent = folder.path;
+    // [REMOVED] title.title = folder.path;
+    divider.appendChild(title);
+
+    const actions = document.createElement("span");
+    actions.className = "folder-actions";
+
+    // [REMOVED] Add bookmark button for this folder
+
+    // [ADDED] Delete folder button in edit mode (non-root only)
+    if (isEditMode && !folder.isRoot) {
+        // [ADDED] Rename folder button
+        const renameFolderBtn = document.createElement("button");
+        renameFolderBtn.type = "button";
+        renameFolderBtn.className = "folder-btn";
+        // [CHANGED] Same icon as the header edit button
+        const renameIcon = document.createElement("span");
+        renameIcon.className = "icon-mask";
+        renameIcon.setAttribute("aria-hidden", "true");
+        renameIcon.style.setProperty("--icon", "url('icons/edit.svg')");
+        renameFolderBtn.appendChild(renameIcon);
+        renameFolderBtn.setAttribute("aria-label", i18n("renameFolderAriaLabel", [folder.path]));
+        renameFolderBtn.setAttribute("data-tooltip", i18n("renameFolderTooltip"));
+        renameFolderBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            openRenameFolderForm(folder);
+        });
+        actions.appendChild(renameFolderBtn);
+        const deleteFolderBtn = document.createElement("button");
+        deleteFolderBtn.type = "button";
+        deleteFolderBtn.className = "folder-btn folder-btn-danger";
+        // [CHANGED] SVG cross instead of a text symbol
+        const deleteFolderIcon = document.createElement("span");
+        deleteFolderIcon.className = "icon-mask";
+        deleteFolderIcon.setAttribute("aria-hidden", "true");
+        deleteFolderIcon.style.setProperty("--icon", "url('icons/close.svg')");
+        deleteFolderBtn.appendChild(deleteFolderIcon);
+        deleteFolderBtn.setAttribute("aria-label", i18n("deleteFolderAriaLabel", [folder.path]));
+        deleteFolderBtn.setAttribute("data-tooltip", i18n("deleteFolderTooltip"));
+        deleteFolderBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            deleteFolder(folder.id);
+        });
+        actions.appendChild(deleteFolderBtn);
+    }
+
+    divider.appendChild(actions);
+    return divider;
+}
+
+function renderGrid() {
+    endDragSession(false);
+    updateAdaptiveLayout();
+    appsGridEl.innerHTML = "";
+    appsGridEl.classList.toggle("edit-mode", isEditMode);
+
+    if (foldersState.length === 0 && shortcutsState.length === 0) {
+        emptyStateEl.classList.remove("hidden");
+        return;
+    }
+    emptyStateEl.classList.add("hidden");
+
+    const fragment = document.createDocumentFragment();
+
+    // [ADDED] Group bookmarks by parent folder
+    const bookmarksByFolder = new Map();
+    for (const item of shortcutsState) {
+        if (!bookmarksByFolder.has(item.parentId)) {
+            bookmarksByFolder.set(item.parentId, []);
+        }
+        bookmarksByFolder.get(item.parentId).push(item);
+    }
+
+    // [CHANGED] Render folders in tree order: root folders first, then their children
+    const foldersByParent = new Map();
+    for (const folder of foldersState) {
+        if (!foldersByParent.has(folder.parentId)) {
+            foldersByParent.set(folder.parentId, []);
+        }
+        foldersByParent.get(folder.parentId).push(folder);
+    }
+
+    const renderFolderBranch = (parentId) => {
+        const children = foldersByParent.get(parentId) || [];
+        for (const folder of children) {
+            fragment.appendChild(createFolderDivider(folder));
+            // [CHANGED] Collapsed folder hides its bookmarks and nested folders
+            if (!searchQuery.trim() && collapsedFoldersState.has(folder.id)) { // [CHANGED]
+                continue;
+            }
+            const items = bookmarksByFolder.get(folder.id) || [];
+            for (const item of items) {
+                fragment.appendChild(createTile(item));
+            }
+            renderFolderBranch(folder.id);
+        }
+    };
+
+    // [ADDED] Start from the invisible root folder id "0"
+    renderFolderBranch("0");
+
+    // [ADDED] Bookmarks whose parent folder is not in the list (e.g. root folder id "0")
+    const knownFolderIds = new Set(foldersState.map((f) => f.id));
+    for (const item of shortcutsState) {
+        if (!knownFolderIds.has(item.parentId)) {
+            fragment.appendChild(createTile(item));
+        }
+    }
+
+    appsGridEl.appendChild(fragment);
+
+    // [ADDED] Apply local search filter: hide non-matching tiles
+    applySearchFilter();
+}
+
+// [ADDED] Hide tiles that do not match the current search query
+function applySearchFilter() {
+    const tiles = appsGridEl.querySelectorAll(".tile");
+    const query = searchQuery.trim().toLowerCase();
+    // [ADDED]
+    const dividers = appsGridEl.querySelectorAll(".folder-divider");
+    const matchedFolderIds = new Set();
+    if (!query) {
+        for (const tile of tiles) {
+            tile.style.display = "";
+        }
+        // [ADDED]
+        for (const divider of dividers) {
+            divider.style.display = "";
+        }
+        return;
+    }
+    for (const tile of tiles) {
+        const item = findShortcutById(tile.dataset.shortcutId);
+        if (!item) {
+            continue;
+        }
+        const haystack = (item.name + " " + item.url).toLowerCase();
+        tile.style.display = haystack.includes(query) ? "" : "none";
+        // [ADDED]
+        if (haystack.includes(query)) {
+            matchedFolderIds.add(item.parentId);
+        }
+    }
+    // [ADDED] Hide folder headers without matches
+    for (const divider of dividers) {
+        divider.style.display = matchedFolderIds.has(divider.dataset.folderId) ? "" : "none";
+    }
+}
+
+// [ADDED] Build a single tile for a bookmark
+function createTile(item) {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    tile.dataset.shortcutId = item.id;
+    if (isEditMode && editingShortcutId === item.id) {
+        tile.classList.add("editing");
+    }
+
+    const openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "tile-open";
+    // [ADDED] Tooltip via fixed element so grid-container does not clip it
+    openBtn.addEventListener("mouseenter", () => {
+        showTileTooltip(item.name, openBtn);
+    });
+    openBtn.addEventListener("mouseleave", () => {
+        hideTileTooltip();
+    });
+    openBtn.addEventListener("pointerdown", (event) => {
+        if (!isEditMode) {
+            return;
+        }
+        if (event.pointerType === "mouse" && event.button !== 0) {
+            return;
+        }
+        dragSession = {
+            id: item.id,
+            tileEl: tile,
+            openBtn: openBtn,
+            startX: event.clientX,
+            startY: event.clientY,
+            active: false,
+            moved: false,
+            ghost: null,
+            folderTargetId: null
+        };
+        // [ADDED] Keep receiving pointer events even outside the popup
+        openBtn.setPointerCapture(event.pointerId);
+    });
+    openBtn.addEventListener("click", () => {
+        if (suppressNextClickId === item.id) {
+            suppressNextClickId = null;
+            return;
+        }
+        if (isEditMode) {
+            openEditForm(item);
+            return;
+        }
+        const safeUrl = normalizeUrl(item.url);
+        if (safeUrl) {
+            chrome.tabs.update({ url: safeUrl });
+        }
+    });
+
+    const img = document.createElement("img");
+    img.className = "tile-icon";
+    img.alt = item.name;
+    img.draggable = false;
+    let fallbackApplied = false;
+    // [ADDED] True if the icon source for this url was already resolved earlier
+    const cachedSource = iconSourceCache.get(item.url);
+    const applyS2Fallback = () => {
+        if (fallbackApplied) {
+            return;
+        }
+        fallbackApplied = true;
+        const s2Url = getGoogleS2FaviconUrl(item.url);
+        if (s2Url) {
+            // [ADDED]
+            iconSourceCache.set(item.url, "s2");
+            img.src = s2Url;
+        }
+    };
+
+    // [CHANGED] Second failure (S2 also failed): show default globe or hide the image
+    let globeApplied = false;
+    img.addEventListener("error", async () => {
+        if (!fallbackApplied) {
+            applyS2Fallback();
+            return;
+        }
+        if (globeApplied) {
+            return;
+        }
+        globeApplied = true;
+        const defaultGlobe = await getDefaultGlobeDataUrl();
+        if (defaultGlobe) {
+            img.src = defaultGlobe;
+        } else {
+            img.style.visibility = "hidden";
+        }
+    });
+    img.addEventListener("load", async () => {
+        // [CHANGED] Skip the check if the source is already known
+        if (fallbackApplied || cachedSource !== undefined) {
+            return;
+        }
+        try {
+            const defaultGlobe = await getDefaultGlobeDataUrl();
+            if (defaultGlobe && imageToDataUrl(img) === defaultGlobe) {
+                applyS2Fallback();
+            } else {
+                // [ADDED]
+                iconSourceCache.set(item.url, "browser");
+            }
+        } catch (err) {
+            // Keep browser favicon if canvas check fails
+        }
+    });
+    // [CHANGED] Use the known working source right away
+    if (cachedSource === "s2") {
+        fallbackApplied = true;
+        img.src = getGoogleS2FaviconUrl(item.url);
+    } else {
+        img.src = resolveIconSrc(item);
+    }
+    const iconWrap = document.createElement("span");
+    iconWrap.className = "tile-icon-wrap";
+    iconWrap.appendChild(img);
+
+    const label = document.createElement("span");
+    label.className = "tile-label";
+    label.textContent = item.name;
+
+    openBtn.appendChild(iconWrap);
+    openBtn.appendChild(label);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "tile-delete";
+    // [CHANGED] Fixed tooltip to the left of the button, not clipped by grid-container
+    deleteBtn.addEventListener("mouseenter", () => {
+        showTileTooltip(i18n("deleteTooltip"), deleteBtn);
+        const rect = deleteBtn.getBoundingClientRect();
+        const tipRect = tileTooltipEl.getBoundingClientRect();
+        tileTooltipEl.style.left = Math.max(4, rect.left - tipRect.width - 5) + "px";
+        tileTooltipEl.style.top = (rect.top + (rect.height - tipRect.height) / 2) + "px";
+    });
+    deleteBtn.addEventListener("mouseleave", () => {
+        hideTileTooltip();
+    });
+    // [CHANGED]
+    deleteBtn.setAttribute("aria-label", i18n("deleteAriaLabel", [item.name]));
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const deleteIcon = document.createElementNS(svgNS, "svg");
+    deleteIcon.setAttribute("viewBox", "0 0 10 10");
+    deleteIcon.setAttribute("width", "8");
+    deleteIcon.setAttribute("height", "8");
+    deleteIcon.setAttribute("fill", "none");
+    deleteIcon.setAttribute("aria-hidden", "true");
+    const deletePath = document.createElementNS(svgNS, "path");
+    deletePath.setAttribute("d", "M2 5L8 5"); // [CHANGED] Minus instead of cross
+    deletePath.setAttribute("stroke", "currentColor");
+    deletePath.setAttribute("stroke-width", "1.6");
+    deletePath.setAttribute("stroke-linecap", "round");
+    deleteIcon.appendChild(deletePath);
+    deleteBtn.appendChild(deleteIcon);
+
+    deleteBtn.addEventListener("click", async () => {
+        hideTileTooltip(); // [ADDED] The button is about to be removed
+        await deleteShortcut(item.id);
+    });
+
+    tile.appendChild(openBtn);
+    tile.appendChild(deleteBtn);
+    return tile;
+}
+
+async function deleteShortcut(id) {
+    // [ADDED] Remember data for undo
+    const [node] = await chrome.bookmarks.get(id);
+    const siblings = shortcutsState.filter((item) => item.parentId === node.parentId);
+    const next = siblings[siblings.findIndex((item) => item.id === id) + 1];
+    isInternalOp = true;
+    try {
+        await chrome.bookmarks.remove(id);
+    } finally {
+        isInternalOp = false;
+    }
+    if (editingShortcutId === id) {
+        setAddFormVisible(false);
+    }
+    await loadState();
+    renderGrid();
+    showUndoBar({ node: node, nextId: next ? next.id : null }); // [ADDED]
+}
+
+// [ADDED] Undo bar for the last deleted bookmark
+let undoBarEl = null;
+let undoTimerId = null;
+
+function hideUndoBar() {
+    clearTimeout(undoTimerId);
+    if (undoBarEl) {
+        undoBarEl.remove();
+        undoBarEl = null;
+    }
+}
+
+function showUndoBar(deleted) {
+    hideUndoBar();
+    undoBarEl = document.createElement("div");
+    undoBarEl.className = "undo-bar";
+    undoBarEl.setAttribute("role", "status");
+
+    const text = document.createElement("span");
+    text.textContent = i18n("bookmarkDeleted");
+    const undoBtn = document.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.className = "header-btn";
+    undoBtn.textContent = i18n("undoBtn");
+    undoBtn.addEventListener("click", () => {
+        hideUndoBar();
+        restoreShortcut(deleted).catch((err) => {
+            console.error("Failed to restore bookmark:", err);
+        });
+    });
+
+    undoBarEl.appendChild(text);
+    undoBarEl.appendChild(undoBtn);
+    document.body.appendChild(undoBarEl);
+    undoTimerId = setTimeout(hideUndoBar, 5000);
+}
+
+async function restoreShortcut(deleted) {
+    isInternalOp = true;
+    try {
+        const created = await chrome.bookmarks.create({
+            parentId: deleted.node.parentId,
+            index: deleted.node.index,
+            title: deleted.node.title,
+            url: deleted.node.url
+        });
+        // Put the new id back before the same neighbor
+        const pos = orderState.indexOf(deleted.nextId);
+        orderState.splice(pos === -1 ? orderState.length : pos, 0, created.id);
+        await chrome.storage.local.set({ order: orderState });
+    } finally {
+        isInternalOp = false;
+    }
+    await loadState();
+    renderGrid();
+}
+
+// [CHANGED] Delete a folder with a custom confirmation dialog
+async function deleteFolder(id) {
+    const folder = findFolderById(id);
+    if (!folder || folder.isRoot) {
+        return;
+    }
+    const confirmed = await showConfirmDialog({
+        title: i18n("confirmDeleteFolderTitle"),
+        text: i18n("confirmDeleteFolderText", [folder.path]),
+        confirmText: i18n("confirmDeleteFolderBtn")
+    });
+    if (!confirmed) {
+        return;
+    }
+    isInternalOp = true;
+    try {
+        await chrome.bookmarks.removeTree(id);
+    } finally {
+        isInternalOp = false;
+    }
+    await loadState();
+    renderGrid();
+}
+
+function setAddFormVisible(visible) {
+    if (visible && !document.body.classList.contains("form-open")) {
+        const currentHeight = Math.ceil(document.body.getBoundingClientRect().height);
+        document.body.style.height = currentHeight + "px";
+        document.body.classList.add("form-open");
+    } else if (!visible) {
+        document.body.classList.remove("form-open");
+        document.body.style.height = "";
+    }
+
+    addFormEl.classList.toggle("hidden", !visible);
+    formErrorEl.classList.add("hidden");
+    formErrorEl.textContent = "";
+
+    if (!visible) {
+        editingShortcutId = null;
+        return;
+    }
+}
+
+function openEditForm(item) {
+    editingShortcutId = item.id;
+    formTitleEl.textContent = i18n("formEditTitle");
+    shortcutNameInput.value = item.name;
+    shortcutUrlInput.value = item.url;
+    setAddFormVisible(true);
+    renderGrid();
+    shortcutNameInput.focus();
+    shortcutNameInput.select();
+}
+
+function showFormError(message) {
+    formErrorEl.textContent = message;
+    formErrorEl.classList.remove("hidden");
+}
+
+toggleEditBtn.addEventListener("click", () => {
+    isEditMode = !isEditMode;
+    toggleEditBtn.classList.toggle("is-active", isEditMode);
+    toggleEditBtn.setAttribute("aria-pressed", String(isEditMode));
+    // [CHANGED]
+    toggleEditBtn.setAttribute("aria-label", i18n(isEditMode ? "finishEditAriaLabel" : "editAriaLabel"));
+    // [CHANGED]
+    toggleEditBtn.setAttribute("data-tooltip", i18n(isEditMode ? "finishEditTooltip" : "editTooltip"));
+    if (!isEditMode && editingShortcutId !== null) {
+        setAddFormVisible(false);
+    }
+    renderGrid();
+});
+
+// [CHANGED] Add folder button opens a folder picker and uses the entered title
+addFolderBtn.addEventListener("click", async () => {
+    const result = await pickParentFolderId();
+    if (!result) {
+        return;
+    }
+    isInternalOp = true;
+    try {
+        await chrome.bookmarks.create({ parentId: result.parentId, title: result.title });
+    } finally {
+        isInternalOp = false;
+    }
+    await loadState();
+    renderGrid();
+});
+
+// [CHANGED] Show a dialog with parent folder select and new folder name input
+function pickParentFolderId() {
+    return new Promise((resolve) => {
+        // [ADDED] Remove any stale dialogs before creating a new one
+        document.querySelectorAll(".folder-select-wrap").forEach((el) => el.remove());
+        const selectWrap = document.createElement("div");
+        selectWrap.className = "folder-select-wrap";
+
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.className = "form-input";
+        nameInput.placeholder = i18n("formFolderNamePlaceholder");
+        nameInput.maxLength = 64;
+
+        const select = document.createElement("select");
+        select.className = "folder-select";
+        for (const folder of foldersState) {
+            const option = document.createElement("option");
+            option.value = folder.id;
+            option.textContent = folder.path;
+            select.appendChild(option);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "form-actions";
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "header-btn";
+        cancelBtn.textContent = i18n("formCancelBtn");
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "header-btn header-btn-primary";
+        okBtn.textContent = i18n("formSaveBtn");
+        actions.appendChild(cancelBtn);
+        actions.appendChild(okBtn);
+
+        // [CHANGED] Folder select first, then the folder name input
+        selectWrap.appendChild(select);
+        selectWrap.appendChild(nameInput);
+        selectWrap.appendChild(actions);
+        addFormEl.parentNode.insertBefore(selectWrap, addFormEl);
+
+        const cleanup = (value) => {
+            selectWrap.remove();
+            resolve(value);
+        };
+        cancelBtn.addEventListener("click", () => cleanup(null));
+        okBtn.addEventListener("click", () => {
+            const title = nameInput.value.trim();
+            if (!title) {
+                nameInput.focus();
+                return;
+            }
+            cleanup({ parentId: select.value, title: title });
+        });
+    });
+}
+
+// [ADDED] Rename form for a folder
+function openRenameFolderForm(folder) {
+    document.querySelectorAll(".folder-select-wrap").forEach((el) => el.remove());
+    const wrap = document.createElement("div");
+    wrap.className = "folder-select-wrap";
+
+    const nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "form-input";
+    nameInput.value = folder.title;
+    nameInput.maxLength = 64;
+
+    const actions = document.createElement("div");
+    actions.className = "form-actions";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "header-btn";
+    cancelBtn.textContent = i18n("formCancelBtn");
+    const okBtn = document.createElement("button");
+    okBtn.type = "button";
+    okBtn.className = "header-btn header-btn-primary";
+    okBtn.textContent = i18n("formSaveBtn");
+    actions.appendChild(cancelBtn);
+    actions.appendChild(okBtn);
+
+    wrap.appendChild(nameInput);
+    wrap.appendChild(actions);
+    addFormEl.parentNode.insertBefore(wrap, addFormEl);
+
+    const save = async () => {
+        const title = nameInput.value.trim();
+        if (!title) {
+            nameInput.focus();
+            return;
+        }
+        wrap.remove();
+        isInternalOp = true;
+        try {
+            await chrome.bookmarks.update(folder.id, { title: title });
+        } finally {
+            isInternalOp = false;
+        }
+        await loadState();
+        renderGrid();
+    };
+    cancelBtn.addEventListener("click", () => wrap.remove());
+    okBtn.addEventListener("click", save);
+    nameInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            save();
+        }
+    });
+    wrap.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            wrap.remove();
+        }
+    });
+    nameInput.focus();
+    nameInput.select();
+}
+
+cancelAddBtn.addEventListener("click", () => {
+    setAddFormVisible(false);
+    renderGrid();
+});
+
+addFormEl.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const name = shortcutNameInput.value.trim();
+    const validUrl = normalizeUrl(shortcutUrlInput.value);
+
+    if (!name) {
+        // [CHANGED]
+        showFormError(i18n("errorNameRequired"));
+        return;
+    }
+    if (!validUrl) {
+        // [CHANGED]
+        showFormError(i18n("errorUrlInvalid"));
+        return;
+    }
+
+    if (editingShortcutId !== null) {
+        isInternalOp = true;
+        try {
+            await chrome.bookmarks.update(editingShortcutId, { title: name, url: validUrl });
+        } finally {
+            isInternalOp = false;
+        }
+    }
+
+    await loadState();
+    setAddFormVisible(false);
+    renderGrid();
+});
+
+// [ADDED] Live update handlers for bookmark events
+chrome.bookmarks.onCreated.addListener(async () => {
+    if (isInternalOp) {
+        return;
+    }
+    await loadState();
+    renderGrid();
+});
+
+chrome.bookmarks.onRemoved.addListener(async () => {
+    if (isInternalOp) {
+        return;
+    }
+    await loadState();
+    renderGrid();
+});
+
+chrome.bookmarks.onChanged.addListener(async () => {
+    if (isInternalOp) {
+        return;
+    }
+    await loadState();
+    renderGrid();
+});
+
+chrome.bookmarks.onMoved.addListener(async () => {
+    if (isInternalOp) {
+        return;
+    }
+    await loadState();
+    renderGrid();
+});
+
+// [ADDED] Fixed tooltip element for bookmark tiles
+let tileTooltipEl = null;
+
+function showTileTooltip(text, anchorEl) {
+    hideTileTooltip();
+    tileTooltipEl = document.createElement("div");
+    tileTooltipEl.className = "tile-tooltip";
+    tileTooltipEl.textContent = text;
+    document.body.appendChild(tileTooltipEl);
+    const rect = anchorEl.getBoundingClientRect();
+    const tipRect = tileTooltipEl.getBoundingClientRect();
+    let left = rect.left + (rect.width - tipRect.width) / 2;
+    left = Math.max(4, Math.min(window.innerWidth - tipRect.width - 4, left));
+    let top = rect.bottom + 4;
+    if (top + tipRect.height > window.innerHeight) {
+        top = rect.top - tipRect.height - 4;
+    }
+    tileTooltipEl.style.left = left + "px";
+    tileTooltipEl.style.top = top + "px";
+}
+
+function hideTileTooltip() {
+    if (tileTooltipEl) {
+        tileTooltipEl.remove();
+        tileTooltipEl = null;
+    }
+}
+
+// [CHANGED] Custom confirmation dialog in extension style
+function showConfirmDialog(options) {
+    return new Promise((resolve) => {
+        document.querySelectorAll(".confirm-dialog").forEach((el) => el.remove());
+        const overlay = document.createElement("div");
+        overlay.className = "confirm-dialog";
+
+        const box = document.createElement("div");
+        box.className = "confirm-dialog-box";
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "confirm-dialog-close";
+        closeBtn.setAttribute("aria-label", i18n("formCancelBtn"));
+        closeBtn.textContent = "\u00D7";
+        box.appendChild(closeBtn);
+
+        const icon = document.createElement("span");
+        icon.className = "confirm-dialog-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.style.setProperty("--icon", "url('icons/warning.svg')");
+        box.appendChild(icon);
+
+        const title = document.createElement("p");
+        title.className = "confirm-dialog-title";
+        title.textContent = options.title;
+        box.appendChild(title);
+
+        const text = document.createElement("p");
+        text.className = "confirm-dialog-text";
+        text.textContent = options.text;
+        box.appendChild(text);
+
+        const actions = document.createElement("div");
+        actions.className = "confirm-dialog-actions";
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "header-btn";
+        cancelBtn.textContent = i18n("formCancelBtn");
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "header-btn header-btn-danger";
+        okBtn.textContent = options.confirmText;
+        actions.appendChild(cancelBtn);
+        actions.appendChild(okBtn);
+        box.appendChild(actions);
+
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+
+        const onKeyDown = (event) => {
+            if (event.key === "Escape") {
+                cleanup(false);
+            }
+        };
+        const cleanup = (value) => {
+            document.removeEventListener("keydown", onKeyDown);
+            overlay.classList.remove("is-open");
+            setTimeout(() => overlay.remove(), 150);
+            resolve(value);
+        };
+        cancelBtn.addEventListener("click", () => cleanup(false));
+        okBtn.addEventListener("click", () => cleanup(true));
+        closeBtn.addEventListener("click", () => cleanup(false));
+        overlay.addEventListener("click", (event) => {
+            if (event.target === overlay) {
+                cleanup(false);
+            }
+        });
+        document.addEventListener("keydown", onKeyDown);
+        requestAnimationFrame(() => overlay.classList.add("is-open"));
+    });
+}
+
+// [ADDED] Local search input handlers
+
+// [ADDED] Keyboard selection of tiles from the search field
+function selectTile(tile) {
+    const current = appsGridEl.querySelector(".tile.kb-selected");
+    if (current) {
+        current.classList.remove("kb-selected");
+    }
+    if (tile) {
+        tile.classList.add("kb-selected");
+        tile.scrollIntoView({ block: "nearest" });
+    }
+}
+
+// [ADDED] Find the tile to select for an arrow key
+function getNextTile(current, key) {
+    const tiles = Array.from(appsGridEl.querySelectorAll(".tile")).filter((tile) => tile.style.display !== "none");
+    if (!current) {
+        return tiles[0] || null;
+    }
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+        const step = key === "ArrowRight" ? 1 : -1;
+        return tiles[tiles.indexOf(current) + step] || current;
+    }
+    const from = current.getBoundingClientRect();
+    const direction = key === "ArrowDown" ? 1 : -1;
+    let best = null;
+    let bestRow = Infinity;
+    let bestShift = Infinity;
+    for (const tile of tiles) {
+        const rect = tile.getBoundingClientRect();
+        const row = (rect.top - from.top) * direction;
+        const shift = Math.abs(rect.left - from.left);
+        if (row > 1 && (row < bestRow - 1 || (row <= bestRow + 1 && shift < bestShift))) {
+            best = tile;
+            bestRow = row;
+            bestShift = shift;
+        }
+    }
+    if (best) {
+        return best;
+    }
+    return key === "ArrowUp" ? null : current;
+}
+
+searchInput.addEventListener("input", () => {
+    searchQuery = searchInput.value;
+    searchSubmitBtn.classList.toggle("hidden", !searchQuery.trim()); // [ADDED]
+    renderGrid(); // [CHANGED]
+});
+
+searchInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        searchInput.value = "";
+        searchSubmitBtn.classList.add("hidden"); // [ADDED]
+        searchQuery = "";
+        renderGrid(); // [CHANGED]
+        return;
+    }
+    // [ADDED] Keyboard navigation over tiles
+    const selected = appsGridEl.querySelector(".tile.kb-selected");
+    const isArrow = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key);
+    if (isArrow && (selected || event.key === "ArrowDown")) {
+        event.preventDefault();
+        selectTile(getNextTile(selected, event.key));
+        return;
+    }
+    if (event.key === "Enter" && selected) {
+        event.preventDefault();
+        selected.querySelector(".tile-open").click();
+        return;
+    }
+    if (event.key !== "Enter") {
+        return;
+    }
+    const query = searchInput.value.trim();
+    if (!query) {
+        return;
+    }
+    // [CHANGED] Enter always performs a web search; local matches open only on tile click
+    chrome.search.query({ text: query, disposition: "CURRENT_TAB" });
+});
+
+// [ADDED] Web search by mouse click
+searchSubmitBtn.addEventListener("click", () => {
+    const query = searchInput.value.trim();
+    if (!query) {
+        return;
+    }
+    chrome.search.query({ text: query, disposition: "CURRENT_TAB" });
+});
+
+document.addEventListener("DOMContentLoaded", async () => {
+    // [ADDED]
+    applyI18n();
+    await loadState();
+    renderGrid();
+});

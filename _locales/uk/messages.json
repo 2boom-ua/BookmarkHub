@@ -1,0 +1,124 @@
+{
+    "extName": {
+        "message": "TabDeck"
+    },
+    "extDescription": {
+        "message": "Нова вкладка із закладками у вигляді сітки"
+    },
+    "pageTitle": {
+        "message": "TabDeck"
+    },
+    "brandTitle": {
+        "message": "TabDeck"
+    },
+    "emptyState": {
+        "message": "Закладок поки немає."
+    },
+    "editAriaLabel": {
+        "message": "Редагувати"
+    },
+    "finishEditAriaLabel": {
+        "message": "Завершити редагування"
+    },
+    "editTooltip": {
+        "message": "Редагувати"
+    },
+    "finishEditTooltip": {
+        "message": "Завершити редагування"
+    },
+    "addFolderAriaLabel": {
+        "message": "Додати папку"
+    },
+    "addFolderTooltip": {
+        "message": "Додати папку"
+    },
+    "deleteFolderAriaLabel": {
+        "message": "Видалити папку $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "deleteFolderTooltip": {
+        "message": "Видалити папку"
+    },
+    "renameFolderAriaLabel": {
+        "message": "Перейменувати папку $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "renameFolderTooltip": {
+        "message": "Перейменувати папку"
+    },
+    "formAddTitle": {
+        "message": "Додати ярлик"
+    },
+    "formEditTitle": {
+        "message": "Редагування"
+    },
+    "formNameLabel": {
+        "message": "Назва"
+    },
+    "formUrlLabel": {
+        "message": "URL"
+    },
+    "formCancelBtn": {
+        "message": "Скасувати"
+    },
+    "formSaveBtn": {
+        "message": "Зберегти"
+    },
+    "errorNameRequired": {
+        "message": "Вкажіть назву."
+    },
+    "errorUrlInvalid": {
+        "message": "Неправильна URL-адреса."
+    },
+    "bookmarkDeleted": {
+        "message": "Закладку видалено"
+    },
+    "undoBtn": {
+        "message": "Скасувати"
+    },
+    "deleteTooltip": {
+        "message": "Видалити"
+    },
+    "deleteAriaLabel": {
+        "message": "Видалити $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+        "formFolderNamePlaceholder": {
+        "message": "Назва папки"
+    },
+        "confirmDeleteFolderTitle": {
+        "message": "Видалити папку?"
+    },
+    "confirmDeleteFolderText": {
+        "message": "Папку «$1$» та весь її вміст буде видалено.",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "searchSubmitAriaLabel": {
+        "message": "Шукати"
+    },
+    "searchSubmitTooltip": {
+        "message": "Шукати"
+    },
+    "searchPlaceholder": {
+        "message": "Пошук у закладках та інтернеті"
+    },
+    "confirmDeleteFolderBtn": {
+        "message": "Видалити"
+    }
+}

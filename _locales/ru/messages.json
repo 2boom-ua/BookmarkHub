@@ -1,0 +1,124 @@
+{
+    "extName": {
+        "message": "TabDeck"
+    },
+    "extDescription": {
+        "message": "Новая вкладка с закладками в виде сетки"
+    },
+    "pageTitle": {
+        "message": "TabDeck"
+    },
+    "brandTitle": {
+        "message": "TabDeck"
+    },
+    "emptyState": {
+        "message": "Закладок пока нет."
+    },
+    "editAriaLabel": {
+        "message": "Редактировать"
+    },
+    "finishEditAriaLabel": {
+        "message": "Завершить редактирование"
+    },
+    "editTooltip": {
+        "message": "Редактировать"
+    },
+    "finishEditTooltip": {
+        "message": "Завершить редактирование"
+    },
+    "addFolderAriaLabel": {
+        "message": "Добавить папку"
+    },
+    "addFolderTooltip": {
+        "message": "Добавить папку"
+    },
+    "deleteFolderAriaLabel": {
+        "message": "Удалить папку $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "deleteFolderTooltip": {
+        "message": "Удалить папку"
+    },
+    "renameFolderAriaLabel": {
+        "message": "Переименовать папку $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "renameFolderTooltip": {
+        "message": "Переименовать папку"
+    },
+    "formAddTitle": {
+        "message": "Добавить ярлык"
+    },
+    "formEditTitle": {
+        "message": "Редактирование"
+    },
+    "formNameLabel": {
+        "message": "Название"
+    },
+    "formUrlLabel": {
+        "message": "URL"
+    },
+    "formCancelBtn": {
+        "message": "Отмена"
+    },
+    "formSaveBtn": {
+        "message": "Сохранить"
+    },
+    "errorNameRequired": {
+        "message": "Укажите название."
+    },
+    "errorUrlInvalid": {
+        "message": "Неверный URL-адрес."
+    },
+    "bookmarkDeleted": {
+        "message": "Закладка удалена"
+    },
+    "undoBtn": {
+        "message": "Отменить"
+    },
+    "deleteTooltip": {
+        "message": "Удалить"
+    },
+    "deleteAriaLabel": {
+        "message": "Удалить $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+        "formFolderNamePlaceholder": {
+        "message": "Название папки"
+    },
+        "confirmDeleteFolderTitle": {
+        "message": "Удалить папку?"
+    },
+    "confirmDeleteFolderText": {
+        "message": "Папка «$1$» и всё её содержимое будут удалены.",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "searchSubmitAriaLabel": {
+        "message": "Искать"
+    },
+    "searchSubmitTooltip": {
+        "message": "Искать"
+    },
+    "searchPlaceholder": {
+        "message": "Поиск по закладкам и в интернете"
+    },
+    "confirmDeleteFolderBtn": {
+        "message": "Удалить"
+    }
+}

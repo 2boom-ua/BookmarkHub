@@ -1,0 +1,124 @@
+{
+    "extName": {
+        "message": "TabDeck"
+    },
+    "extDescription": {
+        "message": "New tab with bookmarks as a grid"
+    },
+    "pageTitle": {
+        "message": "TabDeck"
+    },
+    "brandTitle": {
+        "message": "TabDeck"
+    },
+    "emptyState": {
+        "message": "No bookmarks yet."
+    },
+    "editAriaLabel": {
+        "message": "Edit"
+    },
+    "finishEditAriaLabel": {
+        "message": "Finish editing"
+    },
+    "editTooltip": {
+        "message": "Edit"
+    },
+    "finishEditTooltip": {
+        "message": "Finish editing"
+    },
+    "addFolderAriaLabel": {
+        "message": "Add folder"
+    },
+    "addFolderTooltip": {
+        "message": "Add folder"
+    },
+    "deleteFolderAriaLabel": {
+        "message": "Delete folder $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "deleteFolderTooltip": {
+        "message": "Delete folder"
+    },
+    "renameFolderAriaLabel": {
+        "message": "Rename folder $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "renameFolderTooltip": {
+        "message": "Rename folder"
+    },
+    "formAddTitle": {
+        "message": "Add shortcut"
+    },
+    "formEditTitle": {
+        "message": "Edit"
+    },
+    "formNameLabel": {
+        "message": "Name"
+    },
+    "formUrlLabel": {
+        "message": "URL"
+    },
+    "formCancelBtn": {
+        "message": "Cancel"
+    },
+    "formSaveBtn": {
+        "message": "Save"
+    },
+    "errorNameRequired": {
+        "message": "Name is required."
+    },
+    "errorUrlInvalid": {
+        "message": "URL is invalid."
+    },
+    "bookmarkDeleted": {
+        "message": "Bookmark deleted"
+    },
+    "undoBtn": {
+        "message": "Undo"
+    },
+    "deleteTooltip": {
+        "message": "Delete"
+    },
+    "deleteAriaLabel": {
+        "message": "Delete $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+        "formFolderNamePlaceholder": {
+        "message": "Folder name"
+    },
+        "confirmDeleteFolderTitle": {
+        "message": "Delete folder?"
+    },
+    "confirmDeleteFolderText": {
+        "message": "$1$ and all its contents will be deleted.",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "searchSubmitAriaLabel": {
+        "message": "Search"
+    },
+    "searchSubmitTooltip": {
+        "message": "Search"
+    },
+    "searchPlaceholder": {
+        "message": "Search bookmarks or the web"
+    },
+    "confirmDeleteFolderBtn": {
+        "message": "Delete"
+    }
+}
