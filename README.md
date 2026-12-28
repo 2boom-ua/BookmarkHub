@@ -24,7 +24,7 @@ A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of y
 - Undo for the last deleted bookmark (5 seconds)
 - Light and dark themes (follows the system setting)
 
-> **Note:** TabDeck works directly with your browser bookmarks. Editing, moving or deleting an item here changes it in the browser too. Deleting a folder also deletes everything inside it and cannot be undone.
+> **Note:** Bookmark Hub works directly with your browser bookmarks. Editing, moving or deleting an item here changes it in the browser too. Deleting a folder also deletes everything inside it and cannot be undone.
 
 ## Installation
 
