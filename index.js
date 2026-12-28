@@ -1060,7 +1060,7 @@ function showUndoBar(deleted) {
     text.textContent = i18n("bookmarkDeleted");
     const undoBtn = document.createElement("button");
     undoBtn.type = "button";
-    undoBtn.className = "header-btn";
+    undoBtn.className = "header-btn header-btn-primary"; // [CHANGED] Accent color so the button stands out
     undoBtn.textContent = i18n("undoBtn");
     undoBtn.addEventListener("click", () => {
         hideUndoBar();
@@ -1072,7 +1072,7 @@ function showUndoBar(deleted) {
     undoBarEl.appendChild(text);
     undoBarEl.appendChild(undoBtn);
     document.body.appendChild(undoBarEl);
-    undoTimerId = setTimeout(hideUndoBar, 5000);
+    undoTimerId = setTimeout(hideUndoBar, 6000);
 }
 
 async function restoreShortcut(deleted) {
