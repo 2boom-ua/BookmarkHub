@@ -1,4 +1,4 @@
-# TabDeck
+# Bookmark Hub
 
 A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of your browser bookmarks, grouped by folder.
 
