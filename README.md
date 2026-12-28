@@ -5,7 +5,7 @@ A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of y
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 
 <div align="center">  
-    <img src="https://github.com/2boom-ua/TabDesk/blob/main/docs/screenshot.png?raw=true" alt="TabDeck: light and dark themes"  width="413" height="477">
+    <img src="https://github.com/2boom-ua/BookmarkHub/blob/main/docs/screenshot.png?raw=true" alt="TabDeck: light and dark themes"  width="413" height="477">
 </div>
 
 ## Features
@@ -49,7 +49,7 @@ Requires Chrome 104 or later.
 
 TabDeck has no analytics and no server of its own.
 
-Site icons come from the browser's own cache. If there is no icon, TabDeck draws one with letters from the bookmark name. No icon requests are sent to third parties.
+Site icons come from the browser's own cache. If there is no icon, Bookmark Hub draws one with letters from the bookmark name. No icon requests are sent to third parties.
 
 ## Limitations
 
