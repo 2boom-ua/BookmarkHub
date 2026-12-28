@@ -5,6 +5,7 @@
 
 const appsGridEl = document.getElementById("appsGrid");
 const emptyStateEl = document.getElementById("emptyState");
+const noMatchesEl = document.getElementById("noMatches"); // [ADDED]
 const toggleEditBtn = document.getElementById("toggleEditBtn");
 const addFolderBtn = document.getElementById("addFolderBtn");
 // [ADDED] Search input
@@ -668,7 +669,23 @@ function createFolderDivider(folder) {
     const title = document.createElement("span");
     title.className = "folder-title";
     title.textContent = folder.path;
-    // [REMOVED] title.title = folder.path;
+    // [ADDED] Keyboard and screen reader access
+    title.setAttribute("role", "button");
+    title.setAttribute("tabindex", "0");
+    title.setAttribute("aria-label", folder.path);
+    title.setAttribute("aria-expanded", String(!isCollapsed));
+    title.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") {
+            return;
+        }
+        event.preventDefault();
+        title.click();
+        // The grid is rebuilt, so restore focus
+        const newTitle = appsGridEl.querySelector('.folder-divider[data-folder-id="' + folder.id + '"] .folder-title');
+        if (newTitle) {
+            newTitle.focus();
+        }
+    });
     divider.appendChild(title);
 
     const actions = document.createElement("span");
@@ -815,6 +832,7 @@ function applySearchFilter() {
     const dividers = appsGridEl.querySelectorAll(".folder-divider");
     const matchedFolderIds = new Set();
     if (!query) {
+        noMatchesEl.classList.add("hidden"); // [ADDED]
         for (const tile of tiles) {
             tile.style.display = "";
         }
@@ -841,10 +859,14 @@ function applySearchFilter() {
     for (const divider of dividers) {
         divider.style.display = matchedFolderIds.has(divider.dataset.folderId) ? "" : "none";
     }
+    // [ADDED] Empty search result
+    noMatchesEl.textContent = i18n("noMatches", [searchQuery.trim()]);
+    noMatchesEl.classList.toggle("hidden", matchedFolderIds.size > 0);
 }
 
 // [ADDED] Build a single tile for a bookmark
 function createTile(item) {
+
     const tile = document.createElement("div");
     tile.className = "tile";
     tile.dataset.shortcutId = item.id;
@@ -883,7 +905,7 @@ function createTile(item) {
         // [ADDED] Keep receiving pointer events even outside the popup
         openBtn.setPointerCapture(event.pointerId);
     });
-    openBtn.addEventListener("click", () => {
+    openBtn.addEventListener("click", (event) => { // [CHANGED]
         if (suppressNextClickId === item.id) {
             suppressNextClickId = null;
             return;
@@ -894,7 +916,12 @@ function createTile(item) {
         }
         const safeUrl = normalizeUrl(item.url);
         if (safeUrl) {
-            chrome.tabs.update({ url: safeUrl });
+            // [CHANGED] Ctrl/Cmd+Click opens a background tab
+            if (event.ctrlKey || event.metaKey) {
+                chrome.tabs.create({ url: safeUrl, active: false });
+            } else {
+                chrome.tabs.update({ url: safeUrl });
+            }
         }
     });
 
@@ -1517,7 +1544,8 @@ searchInput.addEventListener("keydown", (event) => {
     }
     if (event.key === "Enter" && selected) {
         event.preventDefault();
-        selected.querySelector(".tile-open").click();
+        // [CHANGED] Pass Ctrl/Cmd through to the click handler
+        selected.querySelector(".tile-open").dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: event.ctrlKey, metaKey: event.metaKey }));
         return;
     }
     if (event.key !== "Enter") {
@@ -1556,6 +1584,92 @@ document.addEventListener("keydown", (event) => {
         return;
     }
     searchInput.focus(); // The character is then typed into the field
+});
+
+// [ADDED] Keep open tabs in sync: tile and folder order
+chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== "local") {
+        return;
+    }
+    let isChanged = false;
+    if (changes.order && JSON.stringify(changes.order.newValue) !== JSON.stringify(orderState)) {
+        orderState = changes.order.newValue || [];
+        applyStoredOrder();
+        isChanged = true;
+    }
+    if (changes.folderOrder && typeof applyFolderOrder === "function") {
+        const current = JSON.stringify(foldersState.map((folder) => folder.id));
+        if (JSON.stringify(changes.folderOrder.newValue) !== current) {
+            applyFolderOrder(changes.folderOrder.newValue);
+            isChanged = true;
+        }
+    }
+    if (isChanged) {
+        renderGrid();
+    }
+});
+
+// [ADDED] Keep open tabs in sync: collapsed folders (fires only in other tabs)
+window.addEventListener("storage", (event) => {
+    if (event.key !== "collapsedFolders") {
+        return;
+    }
+    try {
+        const ids = JSON.parse(event.newValue || "[]");
+        collapsedFoldersState.clear();
+        ids.forEach((id) => collapsedFoldersState.add(id));
+        renderGrid();
+    } catch (err) {
+        // Ignore: cache is optional
+    }
+});
+
+// [ADDED] Auto-scroll while dragging a tile or a folder near the top or bottom edge
+const SCROLL_EDGE = 60;
+const SCROLL_MAX_SPEED = 14;
+let scrollPointer = null;
+let scrollFrameId = null;
+
+function isDraggingNow() {
+    const isTileDrag = Boolean(dragSession && dragSession.active);
+    const isFolderDrag = typeof folderDrag !== "undefined" && Boolean(folderDrag && folderDrag.active);
+    return isTileDrag || isFolderDrag;
+}
+
+function autoScrollStep() {
+    scrollFrameId = null;
+    if (!isDraggingNow() || !scrollPointer) {
+        return;
+    }
+    const container = appsGridEl.parentElement;
+    const rect = container.getBoundingClientRect();
+    const fromTop = scrollPointer.y - rect.top;
+    const fromBottom = rect.bottom - scrollPointer.y;
+    let speed = 0;
+    if (fromTop < SCROLL_EDGE) {
+        speed = -SCROLL_MAX_SPEED * Math.min(1, (SCROLL_EDGE - fromTop) / SCROLL_EDGE);
+    } else if (fromBottom < SCROLL_EDGE) {
+        speed = SCROLL_MAX_SPEED * Math.min(1, (SCROLL_EDGE - fromBottom) / SCROLL_EDGE);
+    }
+    if (speed === 0) {
+        return;
+    }
+    const before = container.scrollTop;
+    container.scrollTop += speed;
+    if (container.scrollTop !== before) {
+        // Update the drop target, because the content moved under the pointer
+        document.dispatchEvent(new PointerEvent("pointermove", { clientX: scrollPointer.x, clientY: scrollPointer.y }));
+    }
+    if (scrollFrameId === null) {
+        scrollFrameId = requestAnimationFrame(autoScrollStep);
+    }
+}
+
+document.addEventListener("pointermove", (event) => {
+    scrollPointer = { x: event.clientX, y: event.clientY };
+    if (scrollFrameId === null && isDraggingNow()) {
+        scrollFrameId = requestAnimationFrame(autoScrollStep);
+    }
 });
 
 document.addEventListener("DOMContentLoaded", async () => {

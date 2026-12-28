@@ -115,6 +115,14 @@
     "searchPlaceholder": {
         "message": "Search bookmarks or the web"
     },
+        "noMatches": {
+        "message": "No matches for «$1$»",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
     "confirmDeleteFolderBtn": {
         "message": "Delete"
     }

@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title data-i18n="pageTitle">Bookmark Hub</title>
-    <link rel="icon" href="/icons/brand.svg" type="image/svg+xml">
     <link rel="stylesheet" href="index.css">
 </head>
 <body>
@@ -50,6 +49,8 @@
 
     <main class="grid-container">
         <div id="appsGrid" class="apps-grid"></div>
+        <!-- [ADDED] Empty search result -->
+        <p id="noMatches" class="empty-state hidden" role="status"></p>
         <p id="emptyState" class="empty-state hidden" data-i18n="emptyState">No shortcuts yet. Click "+" to create one.</p>
     </main>
 

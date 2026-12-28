@@ -115,6 +115,14 @@
     "searchPlaceholder": {
         "message": "Пошук у закладках та інтернеті"
     },
+        "noMatches": {
+        "message": "Нічого не знайдено за запитом «$1$»",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
     "confirmDeleteFolderBtn": {
         "message": "Видалити"
     }
