@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of your browser bookmarks, grouped by folder.
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)
 
 <div align="center">  
     <img src="https://github.com/2boom-ua/BookmarkHub/blob/main/docs/screenshot.png?raw=true" alt="TabDeck: light and dark themes"  width="413" height="477">
