@@ -72,7 +72,8 @@ input {
 }
 
 body {
-    width: var(--popup-width, 288px);
+    width: 100%; /* [CHANGED] Follow the window, max-width stays 1280px */
+    box-sizing: border-box; /* [ADDED] Keep padding inside the width */
     min-width: 288px;
     max-width: 1280px;
     height: 100vh;
@@ -136,7 +137,7 @@ body {
     border: 1px solid transparent;
     background-color: var(--btn-bg);
     color: var(--text-muted);
-    border-radius: 9px;
+    border-radius: 50%;
     padding: 0;
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -271,12 +272,9 @@ body.form-open .grid-container {
 
 .apps-grid {
     display: grid;
-    grid-template-columns: repeat(var(--grid-cols, 4), minmax(0, 1fr));
-    gap: 4px;
-}
-
-.apps-grid.compact {
-    gap: 3px;
+    grid-template-columns: repeat(auto-fill, 64px); /* [CHANGED] Fixed tile width, column count follows the window */
+    justify-content: space-between; /* [ADDED] Keep edges aligned with the header */
+    gap: 6px;
 }
 
 .tile {
@@ -297,19 +295,13 @@ body.form-open .grid-container {
     flex-direction: column;
     align-items: center;
     gap: 4px;
-    padding: 5px 2px 6px;
+    padding: 5px 5px 6px;
     border: none;
-    border-radius: 13px;
+    border-radius: 10px;
     background: transparent;
     color: var(--text);
     cursor: pointer;
     transition: background-color 0.16s ease;
-}
-
-.apps-grid.compact .tile-open {
-    gap: 3px;
-    padding: 4px 2px;
-    border-radius: 10px;
 }
 
 .tile-open:hover {
@@ -390,12 +382,6 @@ body.is-dragging .apps-grid.edit-mode .tile-open {
     transform: scale(1.04);
 }
 
-.tile-drag-ghost.compact {
-    gap: 3px;
-    padding: 4px 2px;
-    border-radius: 10px;
-}
-
 .tile-icon-wrap {
     width: 44px;
     height: 44px;
@@ -416,26 +402,13 @@ body.is-dragging .apps-grid.edit-mode .tile-open {
     border-color: var(--tile-well-edit-border);
 }
 
-.apps-grid.compact .tile-icon-wrap,
-.tile-drag-ghost.compact .tile-icon-wrap {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-}
-
 .tile-icon {
-    width: 24px;
-    height: 24px;
+    width: 25px;
+    height: 25px;
     object-fit: contain;
     border-radius: 6px;
     pointer-events: none;
     -webkit-user-drag: none;
-}
-
-.apps-grid.compact .tile-icon,
-.tile-drag-ghost.compact .tile-icon {
-    width: 20px;
-    height: 20px;
 }
 
 .tile-label {
@@ -477,16 +450,6 @@ body.is-dragging .apps-grid.edit-mode .tile-open {
     background-color: var(--danger);
     border-color: var(--danger);
     color: var(--danger-text);
-}
-
-.apps-grid.compact .tile-delete {
-    width: 13px;
-    height: 13px;
-}
-
-.apps-grid.compact .tile-delete svg {
-    width: 7px;
-    height: 7px;
 }
 
 .empty-state {
@@ -556,8 +519,8 @@ body.is-dragging [data-tooltip]::after {
 
 .folder-icon {
     display: inline-block;
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
     flex-shrink: 0;
     background-color: currentColor;
     -webkit-mask: var(--icon) center / contain no-repeat;
@@ -599,15 +562,15 @@ body.is-dragging [data-tooltip]::after {
 }
 
 .folder-btn {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border: 1px solid var(--border);
     background-color: var(--btn-bg);
     color: var(--text-muted);
-    border-radius: 6px;
+    border-radius: 50%;
     padding: 0;
     font-size: 11px;
     line-height: 1;
@@ -617,14 +580,14 @@ body.is-dragging [data-tooltip]::after {
 
 /* [ADDED] Smaller icon inside folder buttons */
 .folder-btn .icon-mask {
-    width: 12px;
-    height: 12px;
+    width: 11px;
+    height: 11px;
 }
 
 /* [CHANGED] close.svg has wide padding, so it needs a bigger box than edit.svg */
 .folder-btn.folder-btn-danger .icon-mask {
-    width: 13px;
-    height: 13px;
+    width: 12px;
+    height: 12px;
 }
 
 .folder-btn:hover {
@@ -810,7 +773,7 @@ body.is-dragging [data-tooltip]::after {
 .search-input {
     width: 100%;
     padding: 9px 12px 9px 34px;
-    border-radius: 10px;
+    border-radius: 18px;
     background-color: var(--btn-bg);
     border: 1px solid var(--border);
 }
@@ -905,4 +868,9 @@ body.is-dragging [data-tooltip]::after {
     border-radius: 6px;
     background-color: var(--accent-soft);
     color: var(--accent);
+}
+
+/* [ADDED] Search placeholder size */
+.search-input::placeholder {
+    font-size: 14px;
 }

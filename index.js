@@ -2,7 +2,6 @@
 
 
 // [ADDED] Root folder ids that are system and cannot be created/removed
-//const ROOT_FOLDER_IDS = ["1", "2", "3"];
 
 const appsGridEl = document.getElementById("appsGrid");
 const emptyStateEl = document.getElementById("emptyState");
@@ -43,16 +42,6 @@ let suppressNextClickId = null;
 let isInternalOp = false;
 // [ADDED] Current search query
 let searchQuery = "";
-
-// [ADDED] Apply last known width synchronously, before async storage is loaded
-try {
-    const cachedWidth = localStorage.getItem("popupWidth");
-    if (cachedWidth) {
-        document.documentElement.style.setProperty("--popup-width", cachedWidth + "px");
-    }
-} catch (err) {
-    // Ignore: cache is optional
-}
 
 // [ADDED]
 function i18n(key, params) {
@@ -269,29 +258,9 @@ async function saveOrder() {
     await chrome.storage.local.set({ order: ids });
 }
 
-function getAdaptiveGridSpec(count) {
-    // [CHANGED] Compact mode is never used; formula replaces the if-chain
-    const cols = Math.min(18, Math.max(4, Math.ceil(count / 7)));
-    const widthPx = Math.min(1280, cols * 68 + 16);
-    return { cols: cols, widthPx: widthPx, compact: false };
-}
-
-function updateAdaptiveLayout() {
-    const spec = getAdaptiveGridSpec(shortcutsState.length);
-    document.documentElement.style.setProperty("--grid-cols", String(spec.cols));
-    document.documentElement.style.setProperty("--popup-width", spec.widthPx + "px");
-    // [ADDED] Remember width for the next popup open
-    try {
-        localStorage.setItem("popupWidth", String(spec.widthPx));
-    } catch (err) {
-        // Ignore: cache is optional
-    }
-    appsGridEl.classList.toggle("compact", spec.compact);
-}
-
 function createDragGhost(sourceBtn, rect, clientX, clientY) {
     const ghost = sourceBtn.cloneNode(true);
-    ghost.className = "tile-drag-ghost" + (appsGridEl.classList.contains("compact") ? " compact" : "");
+    ghost.className = "tile-drag-ghost"; // [CHANGED]
     ghost.style.width = rect.width + "px";
     ghost.style.height = rect.height + "px";
     ghost.style.left = rect.left + "px";
@@ -692,7 +661,7 @@ function createFolderDivider(folder) {
     const icon = document.createElement("span");
     icon.className = "folder-icon";
     icon.setAttribute("aria-hidden", "true");
-    const iconName = folder.id === "1" ? "star.svg" : (folder.id === "2" ? "bookmark.svg" : "folder.svg");
+    const iconName = folder.id === "1" ? "star.svg" : (folder.id === "2" ? "bookmark.svg" : (folder.isRoot ? "mobile.svg" : "folder.svg")); // [CHANGED]
     icon.style.setProperty("--icon", "url('icons/" + iconName + "')");
     divider.appendChild(icon);
 
@@ -750,7 +719,6 @@ function createFolderDivider(folder) {
 
 function renderGrid() {
     endDragSession(false);
-    updateAdaptiveLayout();
     appsGridEl.innerHTML = "";
     appsGridEl.classList.toggle("edit-mode", isEditMode);
 

@@ -1,15 +1,15 @@
 {
     "extName": {
-        "message": "TabDeck"
+        "message": "Bookmark Hub"
     },
     "extDescription": {
         "message": "Нова вкладка із закладками у вигляді сітки"
     },
     "pageTitle": {
-        "message": "TabDeck"
+        "message": "Bookmark Hub"
     },
     "brandTitle": {
-        "message": "TabDeck"
+        "message": "Bookmark Hub"
     },
     "emptyState": {
         "message": "Закладок поки немає."
@@ -53,9 +53,6 @@
     },
     "renameFolderTooltip": {
         "message": "Перейменувати папку"
-    },
-    "formAddTitle": {
-        "message": "Додати ярлик"
     },
     "formEditTitle": {
         "message": "Редагування"

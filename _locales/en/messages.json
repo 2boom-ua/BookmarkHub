@@ -1,15 +1,15 @@
 {
     "extName": {
-        "message": "TabDeck"
+        "message": "Bookmark Hub"
     },
     "extDescription": {
         "message": "New tab with bookmarks as a grid"
     },
     "pageTitle": {
-        "message": "TabDeck"
+        "message": "Bookmark Hub"
     },
     "brandTitle": {
-        "message": "TabDeck"
+        "message": "Bookmark Hub"
     },
     "emptyState": {
         "message": "No bookmarks yet."
@@ -53,9 +53,6 @@
     },
     "renameFolderTooltip": {
         "message": "Rename folder"
-    },
-    "formAddTitle": {
-        "message": "Add shortcut"
     },
     "formEditTitle": {
         "message": "Edit"
