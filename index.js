@@ -214,6 +214,7 @@ async function loadState() {
     applyFolderOrder(stored.folderOrder); // [ADDED]
     orderState = Array.isArray(stored.order) ? stored.order : [];
     applyStoredOrder();
+    await applySyncData(); // [ADDED]
     // [CHANGED] Persist the resolved order so the next load is stable
     await saveOrder();
 }
@@ -320,6 +321,7 @@ function toggleFolderCollapsed(folderId) {
     } catch (err) {
         // Ignore: cache is optional
     }
+    scheduleSync(); // [ADDED]
     renderGrid();
 }
 
@@ -333,6 +335,7 @@ async function moveBookmarkToFolder(shortcutId, targetFolderId) {
     try {
         await chrome.bookmarks.move(shortcutId, { parentId: targetFolderId });
         shortcut.parentId = targetFolderId;
+        scheduleSync(); // [ADDED]
         // [CHANGED] Drop stale order for this id and persist before reload
         orderState = orderState.filter((id) => id !== shortcutId);
         await chrome.storage.local.set({ order: orderState });
@@ -523,6 +526,7 @@ document.addEventListener("pointerup", async () => {
                     }
                 }
                 orderState = newOrder;
+                scheduleSync(); // [ADDED]
                 await chrome.storage.local.set({ order: orderState });
                 isInternalOp = true;
                 chrome.bookmarks.move(shortcutId, { parentId: targetParentId, index: chromeIndex }).then(async () => { // [CHANGED]
@@ -635,6 +639,7 @@ document.addEventListener("pointerup", async () => {
     const pos = rest.findIndex((folder) => folder.id === drag.beforeId);
     rest.splice(pos === -1 ? rest.length : pos, 0, moved);
     foldersState = rest;
+    scheduleSync(); // [ADDED]
     renderGrid();
     await chrome.storage.local.set({ folderOrder: foldersState.map((folder) => folder.id) });
 });
@@ -1126,6 +1131,7 @@ async function restoreShortcut(deleted) {
     } finally {
         isInternalOp = false;
     }
+    scheduleSync(); // [ADDED]
     await loadState();
     renderGrid();
 }
@@ -1320,6 +1326,7 @@ function openRenameFolderForm(folder) {
         } finally {
             isInternalOp = false;
         }
+        scheduleSync(); // [ADDED]
         await loadState();
         renderGrid();
     };
@@ -1370,6 +1377,7 @@ addFormEl.addEventListener("submit", async (event) => {
         }
     }
 
+    scheduleSync(); // [ADDED]
     await loadState();
     setAddFormVisible(false);
     renderGrid();
@@ -1699,6 +1707,137 @@ function autoScrollStep() {
         scrollFrameId = requestAnimationFrame(autoScrollStep);
     }
 }
+
+// [ADDED] Settings sync: folders are matched by path, bookmarks by URL, because ids differ between devices
+const SYNC_MAX_ITEMS = 600; // Keeps one item under the 8 KB quota
+let lastSync = {};
+let syncTimerId = null;
+let syncPending = false;
+
+// FNV-1a hash, keeps synced values short
+function hashText(text) {
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+        hash = Math.imul(hash ^ text.charCodeAt(i), 16777619) >>> 0;
+    }
+    return hash.toString(36);
+}
+
+function getFolderPathKey(folder) {
+    if (!folder) {
+        return "";
+    }
+    // Root folder names depend on the browser, so use a fixed token
+    if (folder.isRoot) {
+        return folder.id === "1" ? "bar" : (folder.id === "2" ? "other" : "mobile");
+    }
+    return getFolderPathKey(findFolderById(folder.parentId)) + "/" + folder.title;
+}
+
+function getFolderHash(folderId) {
+    return hashText(getFolderPathKey(findFolderById(folderId)));
+}
+
+function makeRank(list) {
+    const rank = new Map();
+    (Array.isArray(list) ? list : []).forEach((value, i) => rank.set(value, i));
+    return (value) => (rank.has(value) ? rank.get(value) : rank.size);
+}
+
+// Synced settings override local ones; unknown items keep their local order at the end
+async function applySyncData() {
+    if (syncPending) {
+        return;
+    }
+    try {
+        lastSync = await chrome.storage.sync.get(null);
+    } catch (err) {
+        console.error("Failed to read synced settings:", err);
+        return;
+    }
+    if (lastSync.s_f) {
+        const rankOf = makeRank(lastSync.s_f);
+        foldersState.sort((a, b) => rankOf(getFolderHash(a.id)) - rankOf(getFolderHash(b.id)));
+    }
+    const ranks = new Map();
+    for (const folder of foldersState) {
+        ranks.set(folder.id, makeRank(lastSync["s_o_" + getFolderHash(folder.id)]));
+    }
+    shortcutsState.sort((a, b) => {
+        if (a.parentId !== b.parentId) {
+            return a.parentId.localeCompare(b.parentId);
+        }
+        const rankOf = ranks.get(a.parentId);
+        return rankOf ? rankOf(hashText(a.url)) - rankOf(hashText(b.url)) : 0;
+    });
+    if (lastSync.s_c) {
+        const collapsed = new Set(lastSync.s_c);
+        collapsedFoldersState = new Set(foldersState.filter((folder) => collapsed.has(getFolderHash(folder.id))).map((folder) => folder.id));
+        try {
+            localStorage.setItem("collapsedFolders", JSON.stringify(Array.from(collapsedFoldersState)));
+        } catch (err) {
+            // Ignore: cache is optional
+        }
+    }
+}
+
+// Write only the values that differ from the synced ones
+async function pushSync() {
+    syncTimerId = null;
+    const data = {
+        s_f: foldersState.map((folder) => getFolderHash(folder.id)).slice(0, SYNC_MAX_ITEMS),
+        s_c: foldersState.filter((folder) => collapsedFoldersState.has(folder.id)).map((folder) => getFolderHash(folder.id)).slice(0, SYNC_MAX_ITEMS)
+    };
+    for (const folder of foldersState) {
+        const hashes = shortcutsState.filter((item) => item.parentId === folder.id).map((item) => hashText(item.url));
+        if (hashes.length > 0) {
+            data["s_o_" + getFolderHash(folder.id)] = hashes.slice(0, SYNC_MAX_ITEMS);
+        }
+    }
+    const changed = {};
+    for (const key of Object.keys(data)) {
+        if (JSON.stringify(data[key]) !== JSON.stringify(lastSync[key])) {
+            changed[key] = data[key];
+        }
+    }
+    try {
+        if (Object.keys(changed).length > 0) {
+            Object.assign(lastSync, changed);
+            await chrome.storage.sync.set(changed);
+        }
+    } catch (err) {
+        console.error("Failed to sync settings:", err);
+    } finally {
+        syncPending = syncTimerId !== null;
+    }
+}
+
+// Call only after a user action
+function scheduleSync() {
+    syncPending = true;
+    clearTimeout(syncTimerId);
+    syncTimerId = setTimeout(pushSync, 500);
+}
+
+window.addEventListener("pagehide", () => {
+    if (syncTimerId !== null) {
+        clearTimeout(syncTimerId);
+        pushSync();
+    }
+});
+
+// Changes from another device
+chrome.storage.onChanged.addListener(async (changes, areaName) => {
+    if (areaName !== "sync" || syncPending || dragSession) {
+        return;
+    }
+    const isNew = Object.keys(changes).some((key) => key.startsWith("s_") && JSON.stringify(changes[key].newValue) !== JSON.stringify(lastSync[key]));
+    if (!isNew) {
+        return;
+    }
+    await loadState();
+    renderGrid();
+});
 
 document.addEventListener("pointermove", (event) => {
     scrollPointer = { x: event.clientX, y: event.clientY };
