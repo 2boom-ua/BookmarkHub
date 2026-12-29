@@ -2,7 +2,7 @@
 
 A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of your browser bookmarks, grouped by folder.
 
-![Version](https://img.shields.io/badge/version-1.0.3-blue.svg)
+![Version](https://img.shields.io/badge/version-1.0.3-green.svg)
 
 <div align="center">  
     <img src="https://github.com/2boom-ua/BookmarkHub/blob/main/docs/screenshot.png?raw=true" alt="TabDeck: light and dark themes"  width="672" height="378">
@@ -43,6 +43,11 @@ Open tabs stay in sync with each other.
 > **Note:** Bookmark Hub works directly with your browser bookmarks. Editing, moving or deleting an item here changes it in the browser too. Deleting a folder also deletes everything inside it and cannot be undone.
 
 ## Installation
+
+### From Edge Add-ons
+[![Available in Microsoft Edge Add-ons](https://img.shields.io/badge/Microsoft%20Edge%20Add--ons-Install-0078D7?logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/bookmark-hub/ohfcdljnlkdelgllnkklhcclojomakej)
+
+## Manual Installation (Developer Mode)
 
 1. Download or clone this repository.
 2. Open `chrome://extensions` (or `edge://extensions`).
