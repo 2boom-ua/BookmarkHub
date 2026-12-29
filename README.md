@@ -10,26 +10,42 @@ A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of y
 
 ## Features
 
+**Browsing**
+
 - Bookmarks shown as tiles, grouped by folders and subfolders
 - Collapsible folders (the state is remembered)
+- The number of columns follows the window width (up to 1280 px)
+- `Ctrl`/`Cmd` + click or middle click opens a bookmark in a background tab
+- Letter icons for sites without a favicon
+- Light and dark themes (follows the system setting)
+- English, Ukrainian and Russian interface
+
+**Search**
+
 - Live filtering by name or URL, including collapsed folders
+- Finds matches typed in the wrong keyboard layout (EN ↔ UK/RU)
+- Start typing on the page to search (once the page has focus)
 - Web search with your default search engine (`Enter` or the search button)
 - Keyboard navigation: `↓` selects the first tile, arrow keys move, `Enter` opens, `Esc` clears the search
-- Edit mode:
-  - drag and drop to reorder tiles
-  - drop a tile on a folder header to move it
-  - edit or delete bookmarks
-  - rename or delete folders
-- Create new folders
-- Undo for the last deleted bookmark (5 seconds)
-- Light and dark themes (follows the system setting)
+
+**Edit mode**
+
+- Drag and drop to reorder tiles
+- Drop a tile anywhere inside another folder to move it
+- Drag folder headers to reorder folders on the same level
+- Auto-scroll while dragging
+- Edit or delete bookmarks, with undo for the last deleted one (5 seconds)
+- Rename or delete folders
+- Create new folders (available outside edit mode too)
+
+Open tabs stay in sync with each other.
 
 > **Note:** Bookmark Hub works directly with your browser bookmarks. Editing, moving or deleting an item here changes it in the browser too. Deleting a folder also deletes everything inside it and cannot be undone.
 
 ## Installation
 
 1. Download or clone this repository.
-2. Open `chrome://extensions`.
+2. Open `chrome://extensions` (or `edge://extensions`).
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the project folder.
 5. Open a new tab.
@@ -41,13 +57,13 @@ Requires Chrome 104 or later.
 | Permission | Used for |
 |---|---|
 | `bookmarks` | Reading and changing bookmarks and folders |
-| `storage` | Saving the tile order |
+| `storage` | Saving the tile and folder order |
 | `favicon` | Showing site icons from the browser cache |
 | `search` | Searching with the default search engine |
 
 ## Privacy
 
-TabDeck has no analytics and no server of its own.
+Bookmark Hub has no analytics and no server of its own.
 
 Site icons come from the browser's own cache. If there is no icon, Bookmark Hub draws one with letters from the bookmark name. No icon requests are sent to third parties.
 
@@ -55,7 +71,7 @@ Site icons come from the browser's own cache. If there is no icon, Bookmark Hub 
 
 - Only `http` and `https` bookmarks are shown.
 - New bookmarks are added through the browser, not from the New Tab page.
-- The custom tile order is stored locally and is not synced between devices.
+- The custom tile and folder order is stored locally and is not synced between devices.
 
 ## Project structure
 
