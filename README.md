@@ -71,7 +71,7 @@ Site icons come from the browser's own cache. If there is no icon, Bookmark Hub 
 
 - Only `http` and `https` bookmarks are shown.
 - New bookmarks are added through the browser, not from the New Tab page.
-- The custom tile and folder order is stored locally and is not synced between devices.
+- Tile order, folder order and collapsed folders sync through the browser's extension sync. Chrome and Edge do not sync with each other.
 
 ## Project structure
 
