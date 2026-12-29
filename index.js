@@ -1,8 +1,5 @@
 // Chrome Manifest V3 new tab override script
 
-
-// [ADDED] Root folder ids that are system and cannot be created/removed
-
 const appsGridEl = document.getElementById("appsGrid");
 const emptyStateEl = document.getElementById("emptyState");
 const noMatchesEl = document.getElementById("noMatches"); // [ADDED]
@@ -125,7 +122,7 @@ function getLetterIconDataUrl(item) {
 }
 
 let defaultGlobeDataUrlPromise = null;
-// [ADDED] url -> "browser" | "s2", so re-renders skip the globe check
+// [ADDED] url -> "browser" | "letter", so re-renders skip the globe check
 const iconSourceCache = new Map();
 
 function getBrowserFaviconUrl(targetUrl) {
@@ -346,8 +343,6 @@ async function moveBookmarkToFolder(shortcutId, targetFolderId) {
     }
 }
 
-// [ADDED] Move a bookmark before another bookmark (may change parent folder)
-
 // [ADDED] Folder whose section (header and tiles) is under the pointer
 function getFolderIdAtPoint(clientX, clientY) {
     const gridRect = appsGridEl.getBoundingClientRect();
@@ -390,7 +385,7 @@ function endDragSession(commit) {
         if (session.ghost && session.ghost.el) {
             session.ghost.el.remove();
         }
-        // [CHANGED] Skip saving here: moveBookmarkToFolder/moveBookmarkBefore save after bookmark move
+        // [CHANGED] Skip saving here: moveBookmarkToFolder saves after bookmark move
         if (commit && session.moved && !session.folderTargetId) {
             saveOrder().catch((err) => {
                 console.error("Failed to save order:", err);
@@ -411,7 +406,6 @@ document.addEventListener("pointermove", (event) => {
             return;
         }
         dragSession.active = true;
-        dragSession.originalOrder = shortcutsState.slice();
         const rect = dragSession.openBtn.getBoundingClientRect();
         dragSession.ghost = createDragGhost(dragSession.openBtn, rect, event.clientX, event.clientY);
         dragSession.tileEl.classList.add("drag-placeholder");
@@ -591,16 +585,40 @@ document.addEventListener("pointermove", (event) => {
         folderDropLineEl.className = "folder-drop-line";
         document.body.appendChild(folderDropLineEl);
     }
+    // [CHANGED] Only sibling folders (same parent) are valid drop positions
+    const dragged = findFolderById(folderDrag.id);
+    if (!dragged) {
+        return;
+    }
     const dividers = Array.from(appsGridEl.querySelectorAll(".folder-divider"));
-    const before = dividers.find((el) => {
-        const rect = el.getBoundingClientRect();
-        return event.clientY < rect.top + rect.height / 2;
+    const siblings = dividers.filter((el) => {
+        const folder = findFolderById(el.dataset.folderId);
+        return Boolean(folder && folder.parentId === dragged.parentId);
     });
-    folderDrag.beforeId = before ? before.dataset.folderId : null;
+    if (siblings.length === 0) {
+        return;
+    }
+    const isInside = (folderId, ancestorId) => {
+        let folder = findFolderById(folderId);
+        while (folder) {
+            if (folder.parentId === ancestorId) {
+                return true;
+            }
+            folder = findFolderById(folder.parentId);
+        }
+        return false;
+    };
     const gridRect = appsGridEl.getBoundingClientRect();
+    const positions = siblings.map((el) => ({ id: el.dataset.folderId, top: el.getBoundingClientRect().top }));
+    // The last position is below the last sibling with all its content
+    const last = siblings[siblings.length - 1];
+    const next = dividers.slice(dividers.indexOf(last) + 1).find((el) => !isInside(el.dataset.folderId, last.dataset.folderId));
+    positions.push({ id: null, top: next ? next.getBoundingClientRect().top : gridRect.bottom });
+    const nearest = positions.reduce((best, position) => (Math.abs(event.clientY - position.top) < Math.abs(event.clientY - best.top) ? position : best));
+    folderDrag.beforeId = nearest.id;
     folderDropLineEl.style.left = gridRect.left + "px";
     folderDropLineEl.style.width = gridRect.width + "px";
-    folderDropLineEl.style.top = (before ? before.getBoundingClientRect().top : gridRect.bottom) + "px";
+    folderDropLineEl.style.top = nearest.top + "px";
 });
 
 document.addEventListener("pointerup", async () => {
@@ -925,6 +943,23 @@ function createTile(item) {
         }
     });
 
+    // [ADDED] Middle click opens a background tab
+    openBtn.addEventListener("mousedown", (event) => {
+        if (event.button === 1) {
+            event.preventDefault(); // Stop autoscroll mode
+        }
+    });
+    openBtn.addEventListener("auxclick", (event) => {
+        if (event.button !== 1 || isEditMode) {
+            return;
+        }
+        event.preventDefault();
+        const safeUrl = normalizeUrl(item.url);
+        if (safeUrl) {
+            chrome.tabs.create({ url: safeUrl, active: false });
+        }
+    });
+
     const img = document.createElement("img");
     img.className = "tile-icon";
     img.alt = item.name;
@@ -1072,7 +1107,7 @@ function showUndoBar(deleted) {
     undoBarEl.appendChild(text);
     undoBarEl.appendChild(undoBtn);
     document.body.appendChild(undoBarEl);
-    undoTimerId = setTimeout(hideUndoBar, 6000);
+    undoTimerId = setTimeout(hideUndoBar, 5000);
 }
 
 async function restoreShortcut(deleted) {
