@@ -274,27 +274,51 @@ function createDragGhost(sourceBtn, rect, clientX, clientY) {
 
 // [CHANGED] Search tile and folder divider drop targets
 function getDropTargetAtPoint(clientX, clientY, excludeEl) {
+    const TILE_RADIUS = 40; // [ADDED] nearest tile center threshold in px
+    const movedItem = dragSession ? findShortcutById(dragSession.id) : null; // [ADDED]
+    let nearestTile = null;
+    let nearestDist = TILE_RADIUS;
+    let nearestDivider = null;
     const children = appsGridEl.children;
     for (let i = 0; i < children.length; i++) {
         const candidate = children[i];
         if (candidate === excludeEl) {
             continue;
         }
-        const rect = candidate.getBoundingClientRect();
-        if (
-            clientX >= rect.left &&
-            clientX <= rect.right &&
-            clientY >= rect.top &&
-            clientY <= rect.bottom
-        ) {
-            if (candidate.classList.contains("tile")) {
-                // [CHANGED] index among tiles only (not among all grid children)
-                return { type: "tile", el: candidate }; // [CHANGED]
+        if (candidate.classList.contains("tile")) {
+            // [CHANGED] Nearest tile center instead of exact rect hit
+            const rect = candidate.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const dist = Math.hypot(clientX - cx, clientY - cy);
+            if (dist < nearestDist) {
+                nearestDist = dist;
+                nearestTile = candidate;
             }
-            if (candidate.classList.contains("folder-divider")) {
-                return { type: "folder", el: candidate, folderId: candidate.dataset.folderId }; // [CHANGED]
+            continue;
+        }
+        if (candidate.classList.contains("folder-divider")) {
+            const rect = candidate.getBoundingClientRect();
+            if (
+                clientX >= rect.left &&
+                clientX <= rect.right &&
+                clientY >= rect.top &&
+                clientY <= rect.bottom
+            ) {
+                nearestDivider = candidate;
             }
         }
+    }
+    if (nearestDivider) {
+        return { type: "folder", el: nearestDivider, folderId: nearestDivider.dataset.folderId };
+    }
+    if (nearestTile) {
+        const hitItem = findShortcutById(nearestTile.dataset.shortcutId);
+        // [ADDED] Drop on a tile of another folder moves the bookmark into that folder
+        if (movedItem && hitItem && hitItem.parentId !== movedItem.parentId) {
+            return { type: "folder", el: nearestTile, folderId: hitItem.parentId };
+        }
+        return { type: "tile", el: nearestTile };
     }
     return null;
 }
