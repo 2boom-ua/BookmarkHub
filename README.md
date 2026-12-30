@@ -17,6 +17,7 @@ A Chrome extension (Manifest V3) that replaces the New Tab page with a grid of y
 - The number of columns follows the window width (up to 1280 px)
 - `Ctrl`/`Cmd` + click or middle click opens a bookmark in a background tab
 - `Alt` + click (`Option` + click on macOS) on a folder header opens all its bookmarks in background tabs (subfolders are not included; asks for confirmation above 10 tabs)
+- `Alt` + click on a tile reloads its icon straight from the site (asks for permission for that site)
 - Letter icons for sites without a favicon
 - Light and dark themes (follows the system setting)
 - English, Ukrainian and Russian interface
