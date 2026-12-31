@@ -2152,6 +2152,29 @@ function showAboutDialog() {
     closeBtn.focus();
 }
 
+// [ADDED] Remember the scroll position of the grid
+const gridContainerEl = appsGridEl.parentElement;
+
+function restoreScroll() {
+    try {
+        gridContainerEl.scrollTop = Number(localStorage.getItem("scrollTop")) || 0;
+    } catch (err) {
+        // Ignore: position is optional
+    }
+}
+
+gridContainerEl.addEventListener("scroll", () => {
+    // Do not overwrite the position while search results are shown
+    if (searchQuery.trim()) {
+        return;
+    }
+    try {
+        localStorage.setItem("scrollTop", String(gridContainerEl.scrollTop));
+    } catch (err) {
+        // Ignore: position is optional
+    }
+}, { passive: true });
+
 document.getElementById("aboutBtn").addEventListener("click", showAboutDialog);
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -2159,4 +2182,5 @@ document.addEventListener("DOMContentLoaded", async () => {
     applyI18n();
     await loadState();
     renderGrid();
+    restoreScroll(); // [ADDED]
 });
