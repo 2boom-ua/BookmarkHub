@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2c.28 0 .5.22.5.5v5h5a.5.5 0 0 1 0 1h-5v5a.5.5 0 0 1-1 0v-5h-5a.5.5 0 0 1 0-1h5v-5c0-.28.22-.5.5-.5"/></svg>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: none;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer_1">
+    <rect class="cls-1" width="16" height="16"/>
+    <path d="M8.07,1.04c.26,0,.52.26.52.52v5.85h5.85c.26,0,.52.26.52.65,0,.26-.26.52-.52.52h-5.85v5.85c0,.26-.26.52-.52.52-.39,0-.65-.26-.65-.52v-5.85H1.56c-.26,0-.52-.26-.52-.52,0-.39.26-.65.52-.65h5.85V1.56c0-.26.26-.52.65-.52Z"/>
+  </g>
+</svg>

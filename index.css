@@ -1,3 +1,5 @@
+/* Copyright (c) 2boom 2025–2027 */
+
 :root {
     --bg: #ffffff;
     --surface: #f4f6f9;
@@ -914,4 +916,17 @@ body.is-dragging [data-tooltip]::after {
 /* [ADDED] Extra space before the About button */
 #aboutBtn {
     margin-left: 10px;
+}
+
+/* [ADDED] Duplicate bookmarks in edit mode */
+.tile.is-duplicate .tile-open {
+    outline: 1.5px dashed var(--danger);
+    outline-offset: -1.5px;
+}
+
+/* [ADDED] Narrow window: logo only, no title */
+@media (max-width: 640px) {
+    .brand .title {
+        display: none;
+    }
 }

@@ -1,4 +1,5 @@
 // Chrome Manifest V3 new tab override script
+// Copyright (c) 2boom 2025–2027
 
 const appsGridEl = document.getElementById("appsGrid");
 const emptyStateEl = document.getElementById("emptyState");
@@ -829,6 +830,24 @@ function createFolderDivider(folder) {
     return divider;
 }
 
+// [ADDED] Highlight bookmarks with the same address inside one folder (edit mode only)
+function markDuplicates() {
+    if (!isEditMode) {
+        return;
+    }
+    const counts = new Map();
+    for (const item of shortcutsState) {
+        const key = item.parentId + " " + item.url;
+        counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    for (const tile of appsGridEl.querySelectorAll(".tile[data-shortcut-id]")) {
+        const item = findShortcutById(tile.dataset.shortcutId);
+        if (item && counts.get(item.parentId + " " + item.url) > 1) {
+            tile.classList.add("is-duplicate");
+        }
+    }
+}
+
 function renderGrid() {
     endDragSession(false);
     appsGridEl.innerHTML = "";
@@ -891,6 +910,7 @@ function renderGrid() {
 
     // [ADDED] Apply local search filter: hide non-matching tiles
     applySearchFilter();
+    markDuplicates(); // [ADDED]
 }
 
 // [ADDED] Same physical keys in different keyboard layouts
