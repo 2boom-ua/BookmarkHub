@@ -28,6 +28,10 @@
             <button type="button" id="toggleEditBtn" class="icon-btn" aria-pressed="false" data-i18n-aria-label="editAriaLabel" data-i18n-tooltip="editTooltip">
                 <span class="icon-mask" style="--icon: url('icons/edit.svg')" aria-hidden="true"></span>
             </button>
+            <!-- [ADDED] About button -->
+            <button type="button" id="aboutBtn" class="icon-btn" data-i18n-aria-label="aboutTooltip" data-i18n-tooltip="aboutTooltip">
+                <span class="icon-mask" style="--icon: url('icons/info.svg')" aria-hidden="true"></span>
+            </button>
         </div>
     </header>
 
@@ -35,7 +39,7 @@
         <p id="formTitle" class="form-title" data-i18n="formEditTitle">Edit</p>
         <div class="form-row">
             <label for="shortcutName" class="form-label" data-i18n="formNameLabel">Name</label>
-            <input type="text" id="shortcutName" class="form-input" placeholder="e.g. NotebookLM" maxlength="32" required>
+            <input type="text" id="shortcutName" class="form-input" placeholder="e.g. NotebookLM" maxlength="128" required>
         </div>
         <div class="form-row">
             <label for="shortcutUrl" class="form-label" data-i18n="formUrlLabel">URL</label>

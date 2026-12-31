@@ -308,7 +308,6 @@ body.form-open .grid-container {
     background-color: var(--surface-hover);
 }
 
-/* [REMOVED] .tile-open[data-tooltip]::after rules: replaced by .tile-tooltip element */
 .tile-tooltip {
     position: fixed;
     z-index: 9999;
@@ -880,4 +879,39 @@ body.is-dragging [data-tooltip]::after {
     outline: 1.5px solid var(--accent);
     outline-offset: -1.5px;
     border-radius: 4px;
+}
+
+/* [ADDED] About window */
+.about-logo {
+    width: 36px;
+    height: 36px;
+}
+
+.about-help {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    margin: 12px 0;
+    text-align: left;
+    font-size: 11px;
+}
+
+.about-help dt {
+    font-weight: 600;
+}
+
+.about-help dd {
+    margin: 0;
+    color: var(--text-muted);
+}
+
+.about-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+/* [ADDED] Extra space before the About button */
+#aboutBtn {
+    margin-left: 10px;
 }

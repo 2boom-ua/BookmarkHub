@@ -123,6 +123,49 @@
             }
         }
     },
+    "confirmOpenTitle": {
+        "message": "Open all bookmarks?"
+    },
+    "confirmOpenText": {
+        "message": "Tabs to open: $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "confirmOpenBtn": {
+        "message": "Open"
+    },
+    "aboutTooltip": {
+        "message": "About"
+    },
+    "aboutVersion": {
+        "message": "Version $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "aboutKeysBackground": {
+        "message": "Ctrl/Cmd + click, middle click"
+    },
+    "aboutTextBackground": {
+        "message": "Open in a background tab"
+    },
+    "aboutKeysFolder": {
+        "message": "Alt + click on a folder"
+    },
+    "aboutTextFolder": {
+        "message": "Open all bookmarks in the folder"
+    },
+        "aboutKeysIcon": {
+        "message": "Alt + click on a tile"
+    },
+    "aboutTextIcon": {
+        "message": "Reload the icon from the site"
+    },
     "confirmDeleteFolderBtn": {
         "message": "Delete"
     }

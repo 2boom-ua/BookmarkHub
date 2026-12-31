@@ -123,7 +123,51 @@
             }
         }
     },
+    "confirmOpenTitle": {
+        "message": "Відкрити всі закладки?"
+    },
+    "confirmOpenText": {
+        "message": "Буде відкрито вкладок: $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "confirmOpenBtn": {
+        "message": "Відкрити"
+    },    
     "confirmDeleteFolderBtn": {
         "message": "Видалити"
+    },
+    "aboutTooltip": {
+        "message": "Про розширення"
+    },
+    "aboutVersion": {
+        "message": "Версія $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "aboutKeysBackground": {
+        "message": "Ctrl/Cmd + клік, середня кнопка миші"
+    },
+    "aboutTextBackground": {
+        "message": "Відкрити у фоновій вкладці"
+    },
+    "aboutKeysFolder": {
+        "message": "Alt + клік по папці"
+    },
+    "aboutTextFolder": {
+        "message": "Відкрити всі закладки в папці"
+    },
+    "aboutKeysIcon": {
+        "message": "Alt + клік по плитці"
+    },
+    "aboutTextIcon": {
+        "message": "Перезавантажити іконку із сайту"
     }
+    
 }

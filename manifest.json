@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "__MSG_extName__",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "description": "__MSG_extDescription__",
     "default_locale": "en",
     "icons": {
@@ -14,6 +14,9 @@
         "favicon",
         "bookmarks",
         "search"
+    ],
+    "optional_host_permissions": [
+        "*://*/*"
     ],
     "chrome_url_overrides": {
         "newtab": "index.html"

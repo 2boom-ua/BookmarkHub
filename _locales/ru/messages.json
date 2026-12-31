@@ -123,7 +123,50 @@
             }
         }
     },
+    "confirmOpenTitle": {
+        "message": "Открыть все закладки?"
+    },
+    "confirmOpenText": {
+        "message": "Будет открыто вкладок: $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "confirmOpenBtn": {
+        "message": "Открыть"
+    },    
     "confirmDeleteFolderBtn": {
         "message": "Удалить"
+    },
+    "aboutTooltip": {
+        "message": "О расширении"
+    },
+    "aboutVersion": {
+        "message": "Версия $1$",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "aboutKeysBackground": {
+        "message": "Ctrl/Cmd + клик, средняя кнопка мыши"
+    },
+    "aboutTextBackground": {
+        "message": "Открыть в фоновой вкладке"
+    },
+    "aboutKeysFolder": {
+        "message": "Alt + клик по папке"
+    },
+    "aboutTextFolder": {
+        "message": "Открыть все закладки в папке"
+    },
+    "aboutKeysIcon": {
+        "message": "Alt + клик по плитке"
+    },
+    "aboutTextIcon": {
+        "message": "Перезагрузить иконку с сайта"
     }
 }
