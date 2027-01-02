@@ -1,4 +1,4 @@
-/* Copyright (c) 2boom 2025–2027 */
+/* Copyright (c) 2boom 2026–2027 */
 
 :root {
     --bg: #ffffff;
@@ -74,8 +74,8 @@ input {
 }
 
 body {
-    width: 100%; /* [CHANGED] Follow the window, max-width stays 1280px */
-    box-sizing: border-box; /* [ADDED] Keep padding inside the width */
+    width: 100%;
+    box-sizing: border-box;
     min-width: 288px;
     max-width: 1280px;
     height: 100vh;
@@ -117,10 +117,11 @@ body {
 }
 
 .title {
-    font-size: 15px;
+    font-size: 17px;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
     white-space: nowrap;
+    margin-left: 4px;
 }
 
 .header-actions {
@@ -131,8 +132,8 @@ body {
 }
 
 .icon-btn {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -274,8 +275,8 @@ body.form-open .grid-container {
 
 .apps-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, 64px); /* [CHANGED] Fixed tile width, column count follows the window */
-    justify-content: space-between; /* [ADDED] Keep edges aligned with the header */
+    grid-template-columns: repeat(auto-fill, 64px);
+    justify-content: space-between;
     gap: 6px;
 }
 
@@ -296,14 +297,14 @@ body.form-open .grid-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 5px 5px 6px;
+    gap: 5px;
+    padding: 6px 4px 7px;
     border: none;
     border-radius: 10px;
     background: transparent;
     color: var(--text);
     cursor: pointer;
-    transition: background-color 0.16s ease;
+    transition: background-color 0.15s ease;
 }
 
 .tile-open:hover {
@@ -321,8 +322,9 @@ body.form-open .grid-container {
     font-size: 11px;
     font-weight: 400;
     line-height: 1.25;
-    max-width: 130px;
-    white-space: nowrap;
+    max-width: 180px;
+    white-space: pre;
+    text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
     pointer-events: none;
@@ -387,7 +389,7 @@ body.is-dragging .apps-grid.edit-mode .tile-open {
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    background-color: var(--tile-well);
+    background: var(--surface);
     border: 1px solid var(--tile-well-border);
     display: flex;
     align-items: center;
@@ -399,13 +401,17 @@ body.is-dragging .apps-grid.edit-mode .tile-open {
 
 .apps-grid.edit-mode .tile-icon-wrap,
 .tile-drag-ghost .tile-icon-wrap {
-    background-color: var(--tile-well-edit);
-    border-color: var(--tile-well-edit-border);
+    background: var(--tile-well-edit);
+    border: 1px dashed var(--border);
+}
+
+.apps-grid.edit-mode .tile-open:hover .tile-icon-wrap {
+    border-style: solid;
 }
 
 .tile-icon {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     object-fit: contain;
     border-radius: 6px;
     pointer-events: none;
@@ -425,11 +431,11 @@ body.is-dragging .apps-grid.edit-mode .tile-open {
 
 .tile-delete {
     position: absolute;
-    top: 2px;
-    right: 2px;
+    top: 4px;
+    right: 6px;
     z-index: 5;
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
     border: 1px solid var(--delete-border);
     border-radius: 50%;
     background-color: var(--delete-bg);
@@ -499,7 +505,7 @@ body.is-dragging [data-tooltip]::after {
     opacity: 0 !important;
 }
 
-/* [ADDED] Folder divider and folder action buttons */
+/* Folder divider and folder action buttons */
 .folder-divider {
     grid-column: 1 / -1;
     display: flex;
@@ -508,9 +514,10 @@ body.is-dragging [data-tooltip]::after {
     padding: 4px 2px 2px;
     margin-top: 6px;
     border-top: none;
-    font-size: 13px;
+    font-size: 13.0px;
     font-weight: 500;
     color: var(--text-muted);
+    min-height: 26px; /* [ADDED] 20px content + 4px top + 2px bottom */
 }
 
 .folder-divider:first-child {
@@ -579,13 +586,11 @@ body.is-dragging [data-tooltip]::after {
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-/* [ADDED] Smaller icon inside folder buttons */
 .folder-btn .icon-mask {
     width: 11px;
     height: 11px;
 }
 
-/* [CHANGED] close.svg has wide padding, so it needs a bigger box than edit.svg */
 .folder-btn.folder-btn-danger .icon-mask {
     width: 12px;
     height: 12px;
@@ -779,7 +784,6 @@ body.is-dragging [data-tooltip]::after {
     border: 1px solid var(--border);
 }
 
-/* [ADDED] Undo bar */
 .undo-bar {
     position: fixed;
     left: 50%;
@@ -800,11 +804,10 @@ body.is-dragging [data-tooltip]::after {
 
 .tile.kb-selected .tile-open {
     outline: 1.5px solid var(--accent);
-    outline-offset: -1.5px; /* [ADDED] Keep the outline inside the tile */
+    outline-offset: -1.5px;
     background-color: var(--accent-soft);
 }
 
-/* [ADDED] Web search button inside the search field */
 .search-wrap .search-input {
     padding-right: 38px;
 }
@@ -816,13 +819,11 @@ body.is-dragging [data-tooltip]::after {
     transform: translateY(-50%);
 }
 
-/* [ADDED] Smaller go.svg icon */
 .search-wrap .search-submit .icon-mask {
     width: 15px;
     height: 15px;
 }
 
-/* [ADDED] Custom clear button for the search field */
 .search-input::-webkit-search-cancel-button {
     -webkit-appearance: none;
     appearance: none;
@@ -834,7 +835,6 @@ body.is-dragging [data-tooltip]::after {
     cursor: pointer;
 }
 
-/* [ADDED] Folder reordering */
 .apps-grid.edit-mode .folder-divider {
     cursor: grab;
     touch-action: none;
@@ -848,7 +848,6 @@ body.is-dragging [data-tooltip]::after {
     z-index: 9000;
 }
 
-/* [ADDED] Chevron instead of a text arrow */
 .folder-divider .folder-arrow {
     display: inline-block;
     flex-shrink: 0;
@@ -864,26 +863,22 @@ body.is-dragging [data-tooltip]::after {
     transform: none;
 }
 
-/* [ADDED] Target folder while dragging a tile */
 .folder-divider.is-drop-target {
     border-radius: 6px;
     background-color: var(--accent-soft);
     color: var(--accent);
 }
 
-/* [ADDED] Search placeholder size */
 .search-input::placeholder {
     font-size: 13px;
 }
 
-/* [ADDED] Keyboard focus on folder name */
 .folder-title:focus-visible {
     outline: 1.5px solid var(--accent);
     outline-offset: -1.5px;
     border-radius: 4px;
 }
 
-/* [ADDED] About window */
 .about-logo {
     width: 36px;
     height: 36px;
@@ -913,20 +908,40 @@ body.is-dragging [data-tooltip]::after {
     font-weight: 500;
 }
 
-/* [ADDED] Extra space before the About button */
 #aboutBtn {
     margin-left: 10px;
 }
 
-/* [ADDED] Duplicate bookmarks in edit mode */
 .tile.is-duplicate .tile-open {
     outline: 1.5px dashed var(--danger);
     outline-offset: -1.5px;
 }
 
-/* [ADDED] Narrow window: logo only, no title */
 @media (max-width: 640px) {
     .brand .title {
         display: none;
     }
+}
+
+/* [ADDED] Chevron separator between folder path segments */
+.folder-sep {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 11px;
+    height: 11px;
+    margin: 0 5px;
+    vertical-align: middle;
+    background-color: currentColor;
+    -webkit-mask: url('icons/chevron.svg') center / contain no-repeat;
+    mask: url('icons/chevron.svg') center / contain no-repeat;
+}
+
+/* [ADDED] The last separator acts as the folder arrow: down when open */
+.folder-title .folder-sep:last-of-type {
+    transform: rotate(90deg);
+}
+
+/* [ADDED] The last separator points sideways when the folder is collapsed */
+.folder-divider.is-collapsed .folder-title .folder-sep:last-of-type {
+    transform: none;
 }

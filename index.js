@@ -1,5 +1,5 @@
 // Chrome Manifest V3 new tab override script
-// Copyright (c) 2boom 2025–2027
+// Copyright (c) 2boom 2026–2027
 
 const appsGridEl = document.getElementById("appsGrid");
 const emptyStateEl = document.getElementById("emptyState");
@@ -214,6 +214,8 @@ async function loadState(shouldSave = true) { // [CHANGED]
     const stored = await chrome.storage.local.get(["order", "folderOrder"]); // [CHANGED]
     applyFolderOrder(stored.folderOrder); // [ADDED]
     customIcons = (await chrome.storage.local.get(["customIcons"])).customIcons || {}; // [ADDED]
+    // [ADDED] Read all saved icons with one request before rendering
+    savedIcons = await chrome.storage.local.get(shortcutsState.map((item) => "icon:" + item.url));
     orderState = Array.isArray(stored.order) ? stored.order : [];
     applyStoredOrder();
     await applySyncData(); // [ADDED]
@@ -766,7 +768,17 @@ function createFolderDivider(folder) {
 
     const title = document.createElement("span");
     title.className = "folder-title";
-    title.textContent = folder.path;
+    // [CHANGED] Render path segments with a chevron icon between them
+    const pathParts = folder.path.split(" / ");
+    pathParts.forEach((part, index) => {
+        if (index > 0) {
+            const sep = document.createElement("span");
+            sep.className = "folder-sep";
+            sep.setAttribute("aria-hidden", "true");
+            title.appendChild(sep);
+        }
+        title.appendChild(document.createTextNode(part));
+    });
     // [ADDED] Keyboard and screen reader access
     title.setAttribute("role", "button");
     title.setAttribute("tabindex", "0");
@@ -849,6 +861,7 @@ function markDuplicates() {
 }
 
 function renderGrid() {
+    hideTileTooltip(); // [ADDED] Remove stale tooltip before the DOM is rebuilt
     endDragSession(false);
     appsGridEl.innerHTML = "";
     appsGridEl.classList.toggle("edit-mode", isEditMode);
@@ -981,6 +994,35 @@ function applySearchFilter() {
 
 // [ADDED] Icons taken directly from the site with Alt+Click, they override the browser icon
 let customIcons = {};
+// [ADDED] Saved icon copies: shown at once, checked in the background once per tab
+let savedIcons = {};
+const checkedIcons = new Set();
+
+function refreshSavedIcon(item, img) {
+    if (checkedIcons.has(item.url)) {
+        return;
+    }
+    checkedIcons.add(item.url);
+    const probe = new Image();
+    probe.onload = async () => {
+        try {
+            const key = "icon:" + item.url;
+            const dataUrl = imageToDataUrl(probe);
+            if (!dataUrl || dataUrl === await getDefaultGlobeDataUrl() || dataUrl === savedIcons[key]) {
+                return;
+            }
+            savedIcons[key] = dataUrl;
+            img.src = dataUrl;
+            await chrome.storage.local.set({ [key]: dataUrl });
+        } catch (err) {
+            // Keep the saved copy
+        }
+    };
+    // Let the grid paint first
+    setTimeout(() => {
+        probe.src = resolveIconSrc(item);
+    }, 1000);
+}
 
 // Convert downloaded image data to a 64x64 PNG, rejects if it is not an image
 function blobToIconDataUrl(blob) {
@@ -1070,7 +1112,10 @@ function createTile(item) {
     openBtn.className = "tile-open";
     // [ADDED] Tooltip via fixed element so grid-container does not clip it
     openBtn.addEventListener("mouseenter", () => {
-        showTileTooltip(item.name, openBtn);
+        if (isEditMode) {
+            return;
+        }
+        showTileTooltip(item.name + "\n" + new URL(item.url).hostname, openBtn); // [CHANGED] Domain on the second line
     });
     openBtn.addEventListener("mouseleave", () => {
         hideTileTooltip();
@@ -1178,7 +1223,8 @@ function createTile(item) {
             } else {
                 // [ADDED]
                 iconSourceCache.set(item.url, "browser");
-                await chrome.storage.local.set({ ["icon:" + item.url]: imageToDataUrl(img) }); // [ADDED]
+                savedIcons["icon:" + item.url] = imageToDataUrl(img); // [ADDED]
+                await chrome.storage.local.set({ ["icon:" + item.url]: savedIcons["icon:" + item.url] }); // [CHANGED]
             }
         } catch (err) {
             // Keep browser favicon if canvas check fails
@@ -1189,6 +1235,11 @@ function createTile(item) {
         // [ADDED] Icon saved with Alt+Click
         letterApplied = true;
         img.src = customIcons[item.url];
+    } else if (savedIcons["icon:" + item.url]) {
+        // [ADDED] Show the saved copy at once
+        letterApplied = true;
+        img.src = savedIcons["icon:" + item.url];
+        refreshSavedIcon(item, img);
     } else if (cachedSource === "letter") {
         applyLetterIcon();
     } else {
@@ -1436,7 +1487,7 @@ function pickParentFolderId() {
         for (const folder of foldersState) {
             const option = document.createElement("option");
             option.value = folder.id;
-            option.textContent = folder.path;
+            option.textContent = folder.path.split(" / ").join(" › "); // [CHANGED] Use a chevron-like separator in the folder picker
             select.appendChild(option);
         }
 
